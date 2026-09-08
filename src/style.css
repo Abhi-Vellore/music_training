@@ -1,33 +1,295 @@
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
+  --bg: #0f0f10;
+  --panel: #1b1b1e;
+  --panel-hi: #2a2a2f;
+  --text: #ededf0;
+  --muted: #8b8b95;
+  --accent: #5db6a0;
+  --warn: #c96a5a;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background: #111;
-  color: #eee;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  overscroll-behavior: none;
+  user-select: none;
 }
 
-#launch {
+#app {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  height: 100vh;
-  padding: 1rem;
-  box-sizing: border-box;
+  gap: 0.75rem;
+  min-height: 100dvh;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+}
+
+.screen-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.constraint {
+  margin: 0;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
 }
 
 .mode-button {
   flex: 1;
-  font-size: 2rem;
+  min-height: 4rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--panel);
   border: none;
-  border-radius: 12px;
-  background: #222;
-  color: #eee;
+  border-radius: 14px;
 }
 
 .mode-button:active {
-  background: #333;
+  background: var(--panel-hi);
+}
+
+.primary-button,
+.ghost-button,
+.answer-button {
+  font: inherit;
+  color: var(--text);
+  border: none;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  background: var(--panel);
+}
+
+.ghost-button {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--panel-hi);
+}
+
+.primary-button:active,
+.answer-button:active {
+  background: var(--panel-hi);
+}
+
+/* --- Walk mode: the screen is meant to be off. --- */
+
+.walk-surface {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--panel);
+  border-radius: 14px;
+  text-align: center;
+  touch-action: none;
+}
+
+.walk-status {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.walk-detail,
+.drill-detail {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+/* --- Train mode drills --- */
+
+.drill-status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.drill-surface {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.drill-host {
+  flex: 1;
+}
+
+.drill-question {
+  font-size: 1.3rem;
+  margin: 0 0 1rem;
+}
+
+.drill-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.answer-row {
+  display: flex;
+  gap: 0.75rem;
+  touch-action: none;
+}
+
+/* An explicit display value outranks the UA's [hidden] rule, so restate it. */
+.answer-row[hidden] {
+  display: none;
+}
+
+.answer-button {
+  flex: 1;
+  min-height: 5rem;
+  font-size: 0.95rem;
+}
+
+/* --- Fretboard --- */
+
+.fretboard {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.fret {
+  aspect-ratio: 1 / 2;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: var(--panel);
+  border: none;
+  border-radius: 4px;
+}
+
+.fret-correct {
+  background: var(--accent);
+  color: #08211b;
+}
+
+.fret-wrong {
+  background: var(--warn);
+  color: #210d08;
+}
+
+/* --- Sequencer sandbox --- */
+
+.sandbox-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.sandbox-key {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.chord-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.chord-cell {
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--panel);
+  border: none;
+  border-radius: 8px;
+  padding: 0.75rem 0;
+}
+
+.melody-grid {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.step-cell {
+  aspect-ratio: 1;
+  background: var(--panel);
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+}
+
+.step-cell.bar-start {
+  background: var(--panel-hi);
+}
+
+.step-cell.on {
+  background: var(--accent);
+}
+
+.step-cell.playing {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.mutation-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  min-height: 1.2em;
+}
+
+.sandbox-controls {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+/* --- Review --- */
+
+.sketch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 1;
+}
+
+.sketch-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 0.75rem;
+}
+
+.sketch-row.reviewed {
+  opacity: 0.55;
+}
+
+.sketch-meta p {
+  margin: 0;
+}
+
+.sketch-constraint {
+  font-size: 0.9rem;
+}
+
+.sketch-sub,
+.empty {
+  color: var(--muted);
+  font-size: 0.8rem;
 }

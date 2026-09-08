@@ -51,16 +51,15 @@ export const mutations: Mutation[] = [
   {
     name: 'double note density',
     apply: (s) => {
-      const sounded = s.melody.filter((d): d is number => d !== null);
-      if (sounded.length === 0) return s;
-      let cursor = 0;
-      const doubled = s.melody.map((d) => {
-        if (d !== null) return d;
-        const filled = sounded[cursor % sounded.length];
-        cursor++;
-        return filled;
+      // Echo each note onto the next free step, so the count roughly doubles
+      // instead of flooding every empty slot in the bar.
+      const melody = [...s.melody];
+      s.melody.forEach((degree, index) => {
+        if (degree === null) return;
+        const next = index + 1;
+        if (next < melody.length && s.melody[next] === null) melody[next] = degree;
       });
-      return { ...s, melody: doubled };
+      return { ...s, melody };
     },
   },
 ];

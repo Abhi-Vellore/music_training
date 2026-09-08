@@ -1,21 +1,36 @@
 import './style.css';
+import { createShell, el, type Screen } from './ui/shell';
+import { walkScreen } from './ui/walk';
+import { trainScreen } from './ui/train';
 import { requestPersistence } from './storage/sketches';
+import { startAudio } from './audio/tone-setup';
 
-requestPersistence();
+// Keeps IndexedDB from being evicted by iOS between commutes.
+void requestPersistence();
 
-const app = document.querySelector<HTMLDivElement>('#app')!;
+/** Two buttons. That is the entire navigation (plan section 2). */
+function launchScreen(): Screen {
+  return {
+    render(root, nav) {
+      const walk = el('button', 'mode-button', 'Walk');
+      const train = el('button', 'mode-button', 'Train');
 
-app.innerHTML = `
-  <main id="launch">
-    <button id="walk-mode" type="button" class="mode-button">Walk</button>
-    <button id="train-mode" type="button" class="mode-button">Train</button>
-  </main>
-`;
+      // Kicked off inside the gesture (which is what the autoplay policy wants)
+      // but never awaited here — a device that won't start audio must still navigate.
+      walk.addEventListener('click', () => {
+        void startAudio();
+        nav.go(walkScreen());
+      });
+      train.addEventListener('click', () => {
+        void startAudio();
+        nav.go(trainScreen());
+      });
 
-document.querySelector<HTMLButtonElement>('#walk-mode')!.addEventListener('click', () => {
-  // TODO: mount walk mode (Phase 1 — phrase counting drill)
-});
+      root.append(walk, train);
+    },
+  };
+}
 
-document.querySelector<HTMLButtonElement>('#train-mode')!.addEventListener('click', () => {
-  // TODO: mount train mode (Phase 2 — sequencer sandbox)
-});
+const root = document.querySelector<HTMLDivElement>('#app')!;
+const nav = createShell(root);
+nav.go(launchScreen());
