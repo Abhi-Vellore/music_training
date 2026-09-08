@@ -20,30 +20,69 @@ npm test
 npm run build && npm run preview
 ```
 
+Icons are generated, not committed by hand — `npm run icons` redraws them from
+[`scripts/generate-icons.mjs`](scripts/generate-icons.mjs).
+
+## Getting it onto the phone
+
+```bash
+npm run phone
+```
+
+Serves over HTTPS on your LAN and prints a `https://192.168.x.x:5173` address.
+HTTPS is not optional here: iOS treats a plain-http LAN address as an insecure
+context, which disables **both** service workers and `mediaSession` — the two
+things being tested. The certificate is self-signed, so Safari will warn once;
+accept it.
+
+Then **Share → Add to Home Screen**, and launch from the home-screen icon. Some
+of what the spike checks only behaves correctly in an installed PWA, not in a
+Safari tab.
+
+For real offline use, deploy `dist/` to any static host with a real
+certificate (`npm run build` first). Nothing in the app talks to a network, so
+any dumb static host works, and the service worker takes it offline after the
+first load.
+
 ## Phase 0 — the spike (do this before trusting walk mode)
 
 The eyes-free half of the design rests on one assumption that **cannot be
 verified on a laptop**: that headphone buttons reach the app as drill input.
 
-The implementation is already in place — a silent looping `<audio>` element
-holds the media session ([`src/audio/tone-setup.ts`](src/audio/tone-setup.ts)),
-and `nexttrack` / `previoustrack` become the two answers
+The implementation is in place — a silent looping `<audio>` element holds the
+media session ([`src/audio/tone-setup.ts`](src/audio/tone-setup.ts)), and
+`nexttrack` / `previoustrack` become the two answers
 ([`src/input/media-session.ts`](src/input/media-session.ts)). What is unverified
-is whether iOS actually delivers those events on your phone and headphones.
+is whether iOS actually delivers those events on *your* phone and headphones.
 
-To test: build, serve over HTTPS or `localhost`, add to the home screen, open
-Walk mode, and check all of:
+**There is a diagnostic screen for exactly this**: the small "Phase 0 spike"
+button on the launch screen ([`src/ui/spike.ts`](src/ui/spike.ts)). Press Start,
+then lock the screen and pocket the phone. Every event is written to
+localStorage the instant it happens and timestamped, so the record survives iOS
+killing the page while it is backgrounded — come back and read the log rather
+than trusting what you remember hearing.
+
+The log records visibility transitions too, so you can tell whether a button
+press landed while the screen was actually off, and a beat counter that only
+advances while Tone.js audio is really running.
+
+Check all of:
 
 - [ ] Handlers fire from physical headphone buttons (not just lock-screen controls)
 - [ ] They still fire with the screen locked and the phone in a pocket
-- [ ] Tone.js audio keeps playing while the app is backgrounded
+- [ ] Tone.js audio keeps playing while the app is backgrounded (tick count climbs)
 - [ ] Behaviour holds in the installed home-screen PWA, not just in Safari
 - [ ] It survives Bluetooth ANC headphones specifically
 
 **If it fails,** the fallback is already built and needs no code changes: walk
-mode falls back to a full-screen tap target where a tap is a beat and a
-double-tap marks the 1 ([`src/input/tap.ts`](src/input/tap.ts)). The drill
-design is unchanged; only the input is worse.
+mode uses a full-screen tap target where a tap is a beat and a double-tap marks
+the 1 ([`src/input/tap.ts`](src/input/tap.ts)). It is selected automatically
+when `mediaSession` binding fails, and walk mode announces which input it got at
+the start of every session. The drill design is unchanged; only the input is
+worse.
+
+Delete the spike button from [`src/main.ts`](src/main.ts) once you have your
+answer — it is a diagnostic, not a feature.
 
 ## Architecture
 
