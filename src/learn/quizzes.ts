@@ -13,7 +13,7 @@ import {
   type Mode,
   type Quality,
 } from '../theory/harmony';
-import { DRUM_PRESETS, BASS_STYLES, type BassStyle } from '../song/model';
+import { DRUM_PRESETS, POP_PRESETS, BASS_STYLES, CHORD_RHYTHMS, type BassStyle } from '../song/model';
 import { loop, songFromSpec } from '../song/notation';
 import { melodyMidi, render, voiceChord, type PlayEvent, type Rendered } from '../song/render';
 import { pick, shuffle, type Question, type Rng } from './types';
@@ -226,6 +226,87 @@ function groove(rng: Rng, params: { pool?: string[] } = {}): Question {
     prompt: 'Which groove is this?',
     clip: render(song),
     ...fixed(labels, preset.label),
+    explain: `${preset.label}: ${why[id]}.`,
+  };
+}
+
+// --- Pop rhythm ---------------------------------------------------------------
+
+function subdivision(rng: Rng): Question {
+  const sixteen = rng() < 0.5;
+  const hat = sixteen ? 'xxxxxxxxxxxxxxxx' : 'x.x.x.x.x.x.x.x.';
+  const song = songFromSpec(
+    loop('I I', { key: randomKey(rng), bpm: 84 + Math.floor(rng() * 16), bass: 'off', drums: { kick: 'x.......x.x.....', snare: '....x.......x...', hat } }),
+  );
+  return {
+    prompt: 'Is the hi-hat playing eighth notes or sixteenth notes?',
+    clip: render(song),
+    ...fixed(['Eighths (1 & 2 &)', 'Sixteenths (1 e & a)'], sixteen ? 'Sixteenths (1 e & a)' : 'Eighths (1 & 2 &)'),
+    explain: sixteen
+      ? 'Four hats per beat: 1 e & a. Sixteenths make a slow tempo feel busy and modern, the trick behind most pop and R&B grooves.'
+      : 'Two hats per beat: 1 & 2 &. Eighths feel open and steady; the classic pop-rock hat.',
+  };
+}
+
+function swingFeel(rng: Rng): Question {
+  const swung = rng() < 0.5;
+  const song = songFromSpec(
+    loop('I IV', { key: randomKey(rng), bpm: 92, swing: swung ? 1 : 0, drums: 'rock', melody: '0-2-4-2- 3-3-2-1-', bass: 'pulse' }),
+  );
+  return {
+    prompt: 'Straight or swung?',
+    clip: render(song),
+    ...fixed(['Straight', 'Swung'], swung ? 'Swung' : 'Straight'),
+    explain: swung
+      ? 'The off-beats came late: long-short, long-short. That lilt is swing (or shuffle), all over pop from Motown to modern R&B.'
+      : 'Every eighth note was even: tight and driving. Most pop-rock and dance music is straight.',
+  };
+}
+
+function pushFeel(rng: Rng): Question {
+  const pushed = rng() < 0.5;
+  const prog = pick(rng, ['I V vi IV', 'vi IV I V', 'I vi IV V']);
+  const song = songFromSpec(loop(prog, { key: randomKey(rng), bpm: 100, push: pushed, comp: 'beats', bass: 'roots', drums: 'rock' }));
+  return {
+    prompt: 'Do the chords change right on beat 1, or arrive early?',
+    clip: render(song),
+    ...fixed(['On beat 1', 'Pushed (early)'], pushed ? 'Pushed (early)' : 'On beat 1'),
+    explain: pushed
+      ? 'Each new chord landed an eighth note before the bar line. That push (anticipation) makes a progression lean forward; you hear it in countless pop choruses.'
+      : 'Each chord changed exactly on beat 1: square and stable.',
+  };
+}
+
+function chordRhythm(rng: Rng, params: { pool?: string[] } = {}): Question {
+  const pool = (params.pool as string[] | undefined) ?? ['held', 'offbeats', 'pump', '332'];
+  const id = pick(rng, pool);
+  const rhythm = CHORD_RHYTHMS.find((r) => r.id === id)!;
+  const song = songFromSpec(loop('I V vi IV', { key: randomKey(rng), bpm: 100, comp: id, bass: 'roots', drums: { kick: 'x...x...', snare: '..x...x.', hat: '........' } }));
+  return {
+    prompt: 'How are the chords being played?',
+    clip: render(song),
+    ...fixed(pool.map((p) => CHORD_RHYTHMS.find((r) => r.id === p)!.label), rhythm.label),
+    explain: `${rhythm.label}: ${rhythm.hint}.`,
+  };
+}
+
+function popGroove(rng: Rng, params: { pool?: string[] } = {}): Question {
+  const pool = (params.pool as string[] | undefined) ?? ['pop16', 'dance', 'trap', 'dembow'];
+  const id = pick(rng, pool);
+  const preset = POP_PRESETS.find((p) => p.id === id)!;
+  const bpm = { pop16: 96, dance: 122, trap: 140, dembow: 94, shuffle: 100 }[id] ?? 100;
+  const song = songFromSpec(loop('vi IV', { key: randomKey(rng), bpm, drums: id, bass: 'kick', sixteenths: true }));
+  const why: Record<string, string> = {
+    pop16: 'backbeat on 2 and 4 with sixteenth hats: the default modern pop groove',
+    dance: 'kick on every beat with an open hat on every "&": house, disco and dance-pop',
+    trap: 'a clap only on beat 3, so it feels half as fast, while hats race in sixteenths and rolls',
+    dembow: 'kick on every beat and a snare on the 3-3-2 dembow rhythm: reggaeton and Latin pop',
+    shuffle: 'a simple backbeat with swung eighths',
+  };
+  return {
+    prompt: 'Which pop groove is this?',
+    clip: render(song),
+    ...fixed(pool.map((p) => POP_PRESETS.find((d) => d.id === p)!.label), preset.label),
     explain: `${preset.label}: ${why[id]}.`,
   };
 }
@@ -624,6 +705,11 @@ export const QUIZZES = {
   rhythm,
   syncopation,
   groove,
+  subdivision,
+  swingFeel,
+  pushFeel,
+  chordRhythm,
+  popGroove,
   upDown,
   stepLeap,
   contour,
@@ -659,6 +745,11 @@ export const QUIZ_NAMES: Record<QuizId, string> = {
   rhythm: 'Rhythm match',
   syncopation: 'On or off the beat',
   groove: 'Name the groove',
+  subdivision: 'Eighths or sixteenths',
+  swingFeel: 'Straight or swung',
+  pushFeel: 'Pushed chords',
+  chordRhythm: 'Chord rhythm',
+  popGroove: 'Pop grooves',
   upDown: 'Higher or lower',
   stepLeap: 'Step or leap',
   contour: 'Melody shape',

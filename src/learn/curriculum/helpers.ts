@@ -24,6 +24,7 @@ export function compose(o: {
   solution: SongSpec;
   save?: boolean;
   carry?: ComposeStep['carry'];
+  rhythmTools?: boolean;
 }): ComposeStep {
   return { kind: 'compose', ...o };
 }

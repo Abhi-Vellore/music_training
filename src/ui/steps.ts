@@ -234,6 +234,7 @@ export function composeStep(step: ComposeStep, done: () => void): StepHandle {
     editor = songEditor({
       song,
       layers: step.layers,
+      rhythmTools: step.rhythmTools,
       onChange: (s) => {
         song = s;
         touched = true;

@@ -43,6 +43,8 @@ export type ComposeStep = {
   solution: SongSpec;
   /** Offer to keep the result in My Songs. */
   save?: boolean;
+  /** Show the pop rhythm tools (16th grid, clap and open hat, fills, chord rhythm, push, swing). */
+  rhythmTools?: boolean;
   /**
    * Build on a song an earlier step saved (the capstone song): start from it if it exists,
    * reshaped by `from`, and save the finished result back under `id` on Continue.

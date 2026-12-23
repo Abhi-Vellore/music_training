@@ -1,11 +1,21 @@
 import { h, clear, icon } from './dom';
 import { PALETTE } from '../learn/palette';
 import {
+  ALL_DRUM_PRESETS,
   BASS_STYLES,
-  DRUM_PRESETS,
+  CHORD_RHYTHMS,
+  DRUM_KINDS,
+  DRUM_LABEL,
+  FEELS,
+  FILLS,
   MELODY_ROWS,
+  POP_PRESETS,
   STEPS_PER_BAR,
   chordAtStep,
+  drumsFitEighths,
+  drumsToEighths,
+  drumsToSixteenths,
+  lane16,
   newSection,
   noteAt,
   placeNote,
@@ -13,6 +23,8 @@ import {
   sectionSteps,
   setBars,
   uid,
+  usesSixteenths,
+  type DrumKind,
   type Section,
   type Song,
 } from '../song/model';
@@ -39,6 +51,11 @@ export type EditorOptions = {
   onChange: (song: Song) => void;
   /** Studio allows resizing sections, presets and song settings; lessons keep the task fixed. */
   studio?: boolean;
+  /**
+   * Pop rhythm tools: the 16th grid, clap and open hat, fills, chord rhythm, the push and
+   * swing. Always on in Studio; lessons turn them on once the course has taught them.
+   */
+  rhythmTools?: boolean;
 };
 
 export type EditorHandle = { el: HTMLElement; dispose: () => void; stopPlayback: () => void };
@@ -46,10 +63,11 @@ export type EditorHandle = { el: HTMLElement; dispose: () => void; stopPlayback:
 const LAYER_LABEL: Record<Layer, string> = { melody: 'Melody', chords: 'Chords', bass: 'Bass', drums: 'Drums', form: 'Song' };
 
 const LENGTHS = [
-  { len: 1, label: '½ beat' },
-  { len: 2, label: '1 beat' },
-  { len: 4, label: '2 beats' },
-  { len: 8, label: 'Bar' },
+  { len: 0.5, label: '¼ beat', fine: true },
+  { len: 1, label: '½ beat', fine: false },
+  { len: 2, label: '1 beat', fine: false },
+  { len: 4, label: '2 beats', fine: false },
+  { len: 8, label: 'Bar', fine: false },
 ];
 
 const NEXT_HINT: Record<Func, { text: string; good: Func[] }> = {
@@ -62,10 +80,16 @@ const NEXT_HINT: Record<Func, { text: string; good: Func[] }> = {
 const SECTION_NAMES = ['Verse', 'Chorus', 'Bridge', 'Pre-chorus', 'Intro', 'Outro'];
 const KEYS = ['C', 'C#/Db', 'D', 'Eb', 'E', 'F', 'F#/Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-const count = (step: number) => (step % 2 === 0 ? String((step % STEPS_PER_BAR) / 2 + 1) : '&');
+/** Counting syllable for a step: 1 e & a, 2 e & a... (steps are eighths; halves are sixteenths). */
+const count = (step: number) => {
+  const pos = step - Math.floor(step / STEPS_PER_BAR) * STEPS_PER_BAR;
+  const sub = Math.round(pos * 2) % 4;
+  return sub === 0 ? String(Math.floor(pos / 2) + 1) : ['', 'e', '&', 'a'][sub];
+};
 
 export function songEditor(opts: EditorOptions): EditorHandle {
   let song = opts.song;
+  const rich = !!(opts.studio || opts.rhythmTools);
   let sectionId = song.sections[0].id;
   let layer: Layer = opts.layers[0];
   let noteLen = 2;
@@ -85,6 +109,34 @@ export function songEditor(opts: EditorOptions): EditorHandle {
 
   const section = (): Section => song.sections.find((s) => s.id === sectionId) ?? song.sections[0];
   const mode = () => song.mode;
+  /** Sixteenth view: on when the section asks for it, and forced when anything sits on a sixteenth. */
+  const fine = () => !!section().sixteenths || usesSixteenths(section());
+  const unit = () => (fine() ? 0.5 : 1);
+  const lenNow = () => (fine() ? noteLen : Math.max(1, noteLen));
+
+  function setFine(on: boolean) {
+    const s = section();
+    if (!on && usesSixteenths(s)) {
+      say('Some notes or hits sit on sixteenths, so this section stays on the 16th grid. Remove them to switch back.');
+      return;
+    }
+    updateSection((x) => {
+      const next: Section = { ...x, drums: on ? drumsToSixteenths(x.drums) : drumsFitEighths(x.drums) ? drumsToEighths(x.drums) : x.drums };
+      if (on) next.sixteenths = true;
+      else delete next.sixteenths;
+      return next;
+    });
+    say(on ? 'Sixteenth grid: every beat splits into four (1 e & a). Short, syncopated pop rhythms live here.' : 'Eighth grid: every beat splits into two (1 &).');
+  }
+
+  function gridToggle(): HTMLElement {
+    return h(
+      'span',
+      { class: 'seg' },
+      h('button', { class: `chip small${fine() ? '' : ' active'}`, text: '8ths', onclick: () => fine() && setFine(false) }),
+      h('button', { class: `chip small${fine() ? ' active' : ''}`, text: '16ths', onclick: () => !fine() && setFine(true) }),
+    );
+  }
   const say = (text: string) => (feedback.textContent = text);
 
   const commit = (next: Song, rerender = true) => {
@@ -157,10 +209,11 @@ export function songEditor(opts: EditorOptions): EditorHandle {
     const tools = h(
       'div',
       { class: 'roll-tools' },
+      rich ? gridToggle() : null,
       h('span', { class: 'tool-label', text: 'New notes:' }),
-      ...LENGTHS.map((l) =>
+      ...LENGTHS.filter((l) => !l.fine || fine()).map((l) =>
         h('button', {
-          class: `chip small${noteLen === l.len ? ' active' : ''}`,
+          class: `chip small${lenNow() === l.len ? ' active' : ''}`,
           text: l.label,
           onclick: () => {
             noteLen = l.len;
@@ -180,23 +233,31 @@ export function songEditor(opts: EditorOptions): EditorHandle {
       }),
     );
 
-    const grid = h('div', { class: 'roll', style: `grid-template-columns: 2.6rem repeat(${total}, var(--cell))` });
+    const u = unit();
+    const positions = Array.from({ length: total / u }, (_, i) => i * u);
+    const onBeat = (step: number) => step % 2 === 0;
+    const grid = h('div', { class: `roll${fine() ? ' fine' : ''}`, style: `grid-template-columns: 2.6rem repeat(${positions.length}, var(--cell))` });
     grid.append(h('div', { class: 'roll-corner' }));
     for (let bar = 0; bar < s.bars; bar++) {
       const c = s.chords[bar];
       grid.append(
-        h('div', { class: `roll-chord func-${functionOf(c, mode())}`, style: `grid-column: span ${STEPS_PER_BAR}` }, h('b', { text: chordLabel(c) }), h('small', { text: romanOf(c, mode()) })),
+        h(
+          'div',
+          { class: `roll-chord func-${functionOf(c, mode())}`, style: `grid-column: span ${STEPS_PER_BAR / u}` },
+          h('b', { text: chordLabel(c) }),
+          h('small', { text: romanOf(c, mode()) + (s.push && bar > 0 ? ' · early' : '') }),
+        ),
       );
     }
     grid.append(h('div', { class: 'roll-corner' }));
-    for (let step = 0; step < total; step++) {
-      grid.append(h('div', { class: `roll-count${step % 2 ? ' off' : ''}${step % STEPS_PER_BAR === 0 ? ' bar-start' : ''}`, text: count(step) }));
+    for (const step of positions) {
+      grid.append(h('div', { class: `roll-count${onBeat(step) ? '' : ' off'}${step % STEPS_PER_BAR === 0 ? ' bar-start' : ''}`, text: count(step) }));
     }
 
     for (const degree of MELODY_ROWS) {
       const tonic = mod(degree, 7) === 0;
       grid.append(h('div', { class: `roll-label${tonic ? ' tonic' : ''}`, text: degreeName(degree, song.key, mode()) }));
-      for (let step = 0; step < total; step++) {
+      for (const step of positions) {
         const chord = chordAtStep(s, step);
         const fits = fitsChord(degree, chord, mode());
         const hit = noteAt(s, step);
@@ -204,7 +265,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
         const cls = ['cell'];
         if (fits) cls.push('fits');
         if (step % STEPS_PER_BAR === 0) cls.push('bar-start');
-        if (step % 2 === 0) cls.push('beat');
+        if (onBeat(step)) cls.push('beat');
         if (mine) {
           const noteFits = fitsChord(hit.degree, chordAtStep(s, hit.step), mode());
           cls.push(hit.step === step ? 'on' : 'held', noteFits ? 'n-fit' : 'n-tension');
@@ -219,10 +280,16 @@ export function songEditor(opts: EditorOptions): EditorHandle {
               if (mine) {
                 updateSection((x) => removeNoteAt(x, step));
                 say(`Removed ${degreeName(degree, song.key, mode())}.`);
+              } else if (hit && hit.step === step) {
+                // Tapping another row where a note starts moves it there and keeps its length,
+                // so a rhythm tapped in first can be given its pitches afterwards.
+                updateSection((x) => placeNote(x, step, degree, hit.len));
+                say(`${explainNote(degree, step)} (Same rhythm, new pitch.)`);
+                void previewMelody(melodyMidi(degree, song.key, mode()), (hit.len * 30) / song.bpm);
               } else {
-                updateSection((x) => placeNote(x, step, degree, noteLen));
+                updateSection((x) => placeNote(x, step, degree, lenNow()));
                 say(explainNote(degree, step));
-                void previewMelody(melodyMidi(degree, song.key, mode()), (noteLen * 30) / song.bpm);
+                void previewMelody(melodyMidi(degree, song.key, mode()), (lenNow() * 30) / song.bpm);
               }
               selectedBar = bar;
             },
@@ -259,11 +326,12 @@ export function songEditor(opts: EditorOptions): EditorHandle {
             on: {
               pointerdown: (e) => {
                 e.preventDefault();
-                void previewMelody(melodyMidi(degree, song.key, mode()), (noteLen * 30) / song.bpm);
+                void previewMelody(melodyMidi(degree, song.key, mode()), (lenNow() * 30) / song.bpm);
                 if (recording && playing === 'loop') {
+                  // Live taps snap to eighths: Bluetooth and touch latency can exceed a sixteenth.
                   const at = currentStep();
                   if (at !== null) {
-                    updateSection((x) => placeNote(x, at, degree, noteLen), false);
+                    updateSection((x) => placeNote(x, at, degree, Math.max(1, lenNow())), false);
                     refreshRollOnly();
                   }
                 }
@@ -368,6 +436,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
     );
 
     const parts: (HTMLElement | null)[] = [bars, legend];
+    if (rich) parts.push(chordRhythmControls());
     if (opts.studio) {
       parts.push(
         h(
@@ -390,6 +459,58 @@ export function songEditor(opts: EditorOptions): EditorHandle {
     parts.push(h('p', { class: 'palette-hint', text: hint ? `After ${chordLabel(prev)}: ${hint.text} Suggestions are outlined.` : `Pick a chord for bar ${selectedBar + 1}.` }));
     parts.push(...groups);
     return h('div', { class: 'chords-panel' }, ...parts.filter((p): p is HTMLElement => !!p));
+  }
+
+  function chordRhythmControls(): HTMLElement {
+    const s = section();
+    const current = CHORD_RHYTHMS.find((r) => r.id !== 'held' && r.pattern === s.comp)?.id ?? (s.comp ? 'custom' : 'held');
+    return h(
+      'div',
+      { class: 'comp-controls' },
+      h('p', { class: 'tool-label', text: 'Chord rhythm' }),
+      h(
+        'div',
+        { class: 'row wrap' },
+        ...CHORD_RHYTHMS.map((r) =>
+          h('button', {
+            class: `chip small${current === r.id ? ' active' : ''}`,
+            text: r.label,
+            title: r.hint,
+            onclick: () => {
+              updateSection((x) => {
+                const next = { ...x };
+                if (r.id === 'held') delete next.comp;
+                else next.comp = r.pattern;
+                return next;
+              });
+              say(`${r.label}: ${r.hint}. Press Play to hear it.`);
+            },
+          }),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'row wrap' },
+        h('button', {
+          class: `chip small push-toggle${s.push ? ' active' : ''}`,
+          text: s.push ? 'Push: on' : 'Push: off',
+          attrs: { 'aria-pressed': String(!!s.push) },
+          onclick: () => {
+            updateSection((x) => {
+              const next = { ...x };
+              if (x.push) delete next.push;
+              else next.push = true;
+              return next;
+            });
+            say(
+              s.push
+                ? 'Push off: every chord changes right on beat 1.'
+                : 'Push on: each chord (and its bass note) arrives an eighth early, on the last "&" before the bar line. The melody grid colors follow it.',
+            );
+          },
+        }),
+      ),
+    );
   }
 
   // --- Bass -------------------------------------------------------------------
@@ -446,45 +567,115 @@ export function songEditor(opts: EditorOptions): EditorHandle {
 
   // --- Drums ------------------------------------------------------------------
 
+  function setHit(kind: DrumKind, pos16: number, value: string) {
+    updateSection((x) => {
+      const chars = [...lane16(x.drums[kind])];
+      chars[pos16] = value;
+      const wide = { ...drumsToSixteenths(x.drums), [kind]: chars.join('') };
+      return { ...x, drums: fine() ? wide : drumsToEighths(wide) };
+    });
+  }
+
   function drumsPanel(): HTMLElement {
     const s = section();
-    const grid = h('div', { class: 'drum-grid' });
-    grid.append(h('span'));
-    for (let i = 0; i < STEPS_PER_BAR; i++) grid.append(h('span', { class: `roll-count${i % 2 ? ' off' : ''}`, text: count(i) }));
-    for (const kind of ['hat', 'snare', 'kick'] as const) {
-      grid.append(h('span', { class: 'drum-label', text: kind === 'hat' ? 'Hi-hat' : kind === 'snare' ? 'Snare' : 'Kick' }));
-      for (let i = 0; i < STEPS_PER_BAR; i++) {
-        const on = s.drums[kind][i] === 'x';
-        grid.append(
-          h('button', {
-            class: `drum-cell${on ? ' on' : ''}${i % 2 === 0 ? ' beat' : ''} lane-${kind}`,
-            data: { step: String(i) },
-            attrs: { 'aria-label': `${kind} on ${count(i)}${on ? ', on' : ''}` },
-            onclick: () => {
-              updateSection((x) => {
-                const laneChars = [...x.drums[kind]];
-                laneChars[i] = on ? '.' : 'x';
-                return { ...x, drums: { ...x.drums, [kind]: laneChars.join('') } };
-              });
-              if (!on) void previewDrum(kind);
-            },
-          }),
-        );
+    const kinds = rich ? DRUM_KINDS : (['hat', 'snare', 'kick'] as DrumKind[]);
+    const u = unit();
+    const perRow = 8;
+    const cellsPerBar = STEPS_PER_BAR / u;
+    // A sixteenth bar is 16 cells: too small across a phone, so it is drawn as two rows of eight.
+    const halves = cellsPerBar / perRow;
+    const blocks: HTMLElement[] = [];
+    for (let half = 0; half < halves; half++) {
+      const grid = h('div', { class: 'drum-grid' });
+      grid.append(h('span', { class: 'drum-half', text: halves > 1 ? (half === 0 ? 'Beats 1–2' : 'Beats 3–4') : '' }));
+      for (let i = 0; i < perRow; i++) {
+        const step = (half * perRow + i) * u;
+        grid.append(h('span', { class: `roll-count${step % 2 === 0 ? '' : ' off'}`, text: count(step) }));
       }
+      for (const kind of kinds) {
+        grid.append(h('span', { class: 'drum-label', text: DRUM_LABEL[kind] }));
+        const lane = lane16(s.drums[kind]);
+        for (let i = 0; i < perRow; i++) {
+          const step = (half * perRow + i) * u;
+          const pos16 = step * 2;
+          const c = lane[pos16];
+          const on = c !== '.';
+          const roll = c === 'r';
+          grid.append(
+            h('button', {
+              class: `drum-cell${on ? ' on' : ''}${roll ? ' roll' : ''}${step % 2 === 0 ? ' beat' : ''} lane-${kind}`,
+              data: { step: String(step), kind },
+              attrs: { 'aria-label': `${DRUM_LABEL[kind]} on ${count(step)}${roll ? ', roll' : on ? ', on' : ''}` },
+              onclick: () => {
+                // In the 16th grid a hi-hat cycles off → hit → roll → off; everything else toggles.
+                const next = kind === 'hat' && fine() ? (c === '.' ? 'x' : c === 'x' ? 'r' : '.') : on ? '.' : 'x';
+                setHit(kind, pos16, next);
+                if (next !== '.') void previewDrum(kind);
+                if (next === 'r') say('Hi-hat roll: two quick hits in one sixteenth. Trap and modern pop sprinkle these in.');
+              },
+            }),
+          );
+        }
+      }
+      blocks.push(grid);
     }
-    const parts: HTMLElement[] = [h('p', { class: 'tool-label', text: 'One bar, repeated through the whole section.' }), grid];
-    if (opts.studio) {
+
+    const parts: HTMLElement[] = [];
+    parts.push(
+      h(
+        'div',
+        { class: 'row wrap' },
+        rich ? gridToggle() : null,
+        h('span', { class: 'tool-label', text: 'One bar, repeated through the whole section.' }),
+      ),
+      ...blocks,
+    );
+    if (rich) {
       parts.push(
+        h('p', { class: 'tool-label', text: 'Last bar' }),
         h(
           'div',
           { class: 'row wrap' },
-          ...DRUM_PRESETS.map((p) =>
+          ...FILLS.map((f) =>
+            h('button', {
+              class: `chip small${(s.fill ?? 'none') === f.id ? ' active' : ''}`,
+              text: f.label,
+              title: f.hint,
+              onclick: () => {
+                updateSection((x) => {
+                  const next = { ...x };
+                  if (f.id === 'none') delete next.fill;
+                  else next.fill = f.id;
+                  return next;
+                });
+                say(`${f.label}: ${f.hint}.`);
+              },
+            }),
+          ),
+        ),
+      );
+      parts.push(drumPads());
+    }
+    if (opts.studio) {
+      parts.push(
+        h('p', { class: 'tool-label', text: 'Start from a groove' }),
+        h(
+          'div',
+          { class: 'row wrap' },
+          ...ALL_DRUM_PRESETS.map((p) =>
             h('button', {
               class: 'chip small',
               text: p.label,
               onclick: () => {
-                updateSection((x) => ({ ...x, drums: p.drums }));
-                say(`${p.label} loaded. Edit any hit to make it yours.`);
+                const pop = POP_PRESETS.includes(p);
+                const swingIt = p.id === 'shuffle' && !song.swing;
+                updateSection((x) => {
+                  const next: Section = { ...x, drums: pop ? p.drums : x.sixteenths ? drumsToSixteenths(p.drums) : p.drums };
+                  if (pop) next.sixteenths = true;
+                  return next;
+                });
+                if (swingIt) commit({ ...song, swing: 1 });
+                say(`${p.label} loaded.${swingIt ? ' Feel set to Shuffle (Song tab).' : ''} Edit any hit to make it yours.`);
               },
             }),
           ),
@@ -492,6 +683,38 @@ export function songEditor(opts: EditorOptions): EditorHandle {
       );
     }
     return h('div', { class: 'drums-panel' }, ...parts);
+  }
+
+  /** Finger-drum pads: tap to hear, or record into the bar while the loop plays. */
+  function drumPads(): HTMLElement {
+    const pads = h('div', { class: 'drum-pads' });
+    for (const kind of ['kick', 'snare', 'clap', 'hat', 'open'] as DrumKind[]) {
+      pads.append(
+        h('button', {
+          class: `drum-pad lane-${kind}`,
+          text: DRUM_LABEL[kind],
+          data: { kind },
+          on: {
+            pointerdown: (e) => {
+              e.preventDefault();
+              void previewDrum(kind);
+              if (recording && playing === 'loop') {
+                const at = currentStep();
+                if (at === null) return;
+                const pos16 = (at % STEPS_PER_BAR) * 2;
+                setHit(kind, pos16, 'x');
+              }
+            },
+          },
+        }),
+      );
+    }
+    return h(
+      'div',
+      { class: 'pads-wrap' },
+      h('p', { class: 'keys-hint', text: recording ? 'Recording: hits snap to the nearest eighth and repeat every bar.' : 'Drum pads: tap to play. Press Record to tap a beat in while the loop plays.' }),
+      pads,
+    );
   }
 
   // --- Song form --------------------------------------------------------------
@@ -531,6 +754,31 @@ export function songEditor(opts: EditorOptions): EditorHandle {
           h('button', { class: 'chip small', text: '+', onclick: () => commit({ ...song, bpm: Math.min(180, song.bpm + 5) }) }),
         ),
       ),
+      rich
+        ? h(
+            'div',
+            { class: 'field' },
+            'Feel',
+            h(
+              'span',
+              { class: 'row wrap' },
+              ...FEELS.map((f) =>
+                h('button', {
+                  class: `chip small${(song.swing ?? 0) === f.swing ? ' active' : ''}`,
+                  text: f.label,
+                  title: f.hint,
+                  onclick: () => {
+                    const next = { ...song };
+                    if (f.swing) next.swing = f.swing;
+                    else delete next.swing;
+                    commit(next);
+                    say(`${f.label}: ${f.hint}.`);
+                  },
+                }),
+              ),
+            ),
+          )
+        : null,
     );
 
     const sections = song.sections.map((s) =>
@@ -662,9 +910,11 @@ export function songEditor(opts: EditorOptions): EditorHandle {
   function highlight() {
     panel.querySelectorAll<HTMLElement>('.playing').forEach((n) => n.classList.remove('playing'));
     if (playStep < 0) return;
-    const cells = panel.querySelectorAll<HTMLElement>(`.cell[data-step="${playStep}"]`);
+    // The clock ticks in sixteenths; the eighth grid shows the eighth each tick falls in.
+    const shown = fine() ? playStep : Math.floor(playStep);
+    const cells = panel.querySelectorAll<HTMLElement>(`.cell[data-step="${shown}"]`);
     cells.forEach((n) => n.classList.add('playing'));
-    panel.querySelectorAll<HTMLElement>(`.drum-cell[data-step="${playStep % STEPS_PER_BAR}"]`).forEach((n) => n.classList.add('playing'));
+    panel.querySelectorAll<HTMLElement>(`.drum-cell[data-step="${shown % STEPS_PER_BAR}"]`).forEach((n) => n.classList.add('playing'));
     const bar = Math.floor(playStep / STEPS_PER_BAR);
     panel.querySelectorAll<HTMLElement>(`.bar-card[data-bar="${bar}"]`).forEach((n) => n.classList.add('playing'));
     const scroller = panel.querySelector<HTMLElement>('.roll-scroll');
@@ -737,7 +987,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
         }),
       );
     }
-    if (layer === 'melody' && keysOpen) {
+    if ((layer === 'melody' && keysOpen) || (layer === 'drums' && rich)) {
       parts.push(
         h(
           'button',
@@ -746,9 +996,16 @@ export function songEditor(opts: EditorOptions): EditorHandle {
             onclick: () => {
               recording = !recording;
               if (recording && playing !== 'loop') startPlayback('loop');
-              say(recording ? 'Recording: play the keyboard along with the loop. Tap a note in the grid to remove it.' : 'Recording off.');
+              say(
+                !recording
+                  ? 'Recording off.'
+                  : layer === 'drums'
+                    ? 'Recording: tap the pads along with the loop. Tap a square in the grid to remove a hit.'
+                    : 'Recording: play the keyboard along with the loop. Tap a note in the grid to remove it.',
+              );
               renderTransport();
-              panel.querySelector('.keys-wrap')?.replaceWith(keyboard());
+              if (layer === 'drums') panel.querySelector('.pads-wrap')?.replaceWith(drumPads());
+              else panel.querySelector('.keys-wrap')?.replaceWith(keyboard());
             },
           },
           icon('dot', '0.8em'),

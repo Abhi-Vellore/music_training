@@ -4,14 +4,14 @@ import { render, type EventKind } from './render';
 const PPQ = 480;
 const TICKS_PER_STEP = PPQ / 2;
 
-const CHANNEL: Record<EventKind, number> = { melody: 0, pad: 1, bass: 2, kick: 9, snare: 9, hat: 9 };
+const CHANNEL: Record<EventKind, number> = { melody: 0, pad: 1, bass: 2, kick: 9, snare: 9, clap: 9, hat: 9, open: 9 };
 const PROGRAM: Partial<Record<EventKind, number>> = { melody: 80, pad: 89, bass: 33 };
-const DRUM_NOTE: Partial<Record<EventKind, number>> = { kick: 36, snare: 38, hat: 42 };
+const DRUM_NOTE: Record<Exclude<EventKind, 'melody' | 'pad' | 'bass'>, number> = { kick: 36, snare: 38, clap: 39, hat: 42, open: 46 };
 const TRACKS: { name: string; kinds: EventKind[] }[] = [
   { name: 'Melody', kinds: ['melody'] },
   { name: 'Chords', kinds: ['pad'] },
   { name: 'Bass', kinds: ['bass'] },
-  { name: 'Drums', kinds: ['kick', 'snare', 'hat'] },
+  { name: 'Drums', kinds: ['kick', 'snare', 'clap', 'hat', 'open'] },
 ];
 
 function vlq(value: number): number[] {
@@ -65,9 +65,10 @@ export function songToMidi(song: Song): Uint8Array<ArrayBuffer> {
     if (program !== undefined) raw.push({ tick: 0, bytes: [0xc0 | ch, program] });
     for (const e of events) {
       if (!spec.kinds.includes(e.kind)) continue;
-      const notes = e.midi.length ? e.midi : [DRUM_NOTE[e.kind]!];
-      const start = e.step * TICKS_PER_STEP;
-      const end = start + (e.midi.length ? e.dur * TICKS_PER_STEP : TICKS_PER_STEP / 2) - 1;
+      const notes = e.midi.length ? e.midi : [DRUM_NOTE[e.kind as keyof typeof DRUM_NOTE]];
+      // Swing and roll hits are nudged off the grid, exactly as playback hears them.
+      const start = Math.round((e.step + (e.nudge ?? 0)) * TICKS_PER_STEP);
+      const end = start + Math.max(1, Math.round(e.midi.length ? e.dur * TICKS_PER_STEP : TICKS_PER_STEP / 4) - 1);
       for (const n of notes) {
         raw.push({ tick: start, bytes: [0x90 | ch, n, e.kind === 'pad' ? 70 : 96] });
         raw.push({ tick: end, bytes: [0x80 | ch, n, 0] });

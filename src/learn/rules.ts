@@ -1,5 +1,16 @@
 import { fitsChord, functionOf, isDiatonic, mod, romanOf, type Func } from '../theory/harmony';
-import { STEPS_PER_BAR, arrangedSections, chordAtStep, type Note, type Section, type Song } from '../song/model';
+import {
+  STEPS_PER_BAR,
+  DRUM_KINDS,
+  arrangedSections,
+  chordAtStep,
+  lane16,
+  type DrumKind,
+  type Fill,
+  type Note,
+  type Section,
+  type Song,
+} from '../song/model';
 import { bassPcFor, melodyMidi } from '../song/render';
 
 /** A rule id plus its arguments, e.g. ['notesAtLeast', 6] or ['bassIs', 'walk']. */
@@ -29,9 +40,19 @@ function barShape(ctx: Ctx, bar: number): { rhythm: string; degrees: number[] } 
 const romans = (ctx: Ctx) => ctx.s.chords.map((c) => romanOf(c, ctx.song.mode));
 const funcs = (ctx: Ctx) => ctx.s.chords.map((c) => functionOf(c, ctx.song.mode));
 const last = <T>(xs: T[]) => xs[xs.length - 1];
-const lane = (ctx: Ctx, kind: 'kick' | 'snare' | 'hat') => ctx.s.drums[kind];
-const hitsAt = (pattern: string, steps: number[]) => steps.every((i) => pattern[i] === 'x');
-const countHits = (s: Section) => [...s.drums.kick + s.drums.snare + s.drums.hat].filter((c) => c === 'x').length;
+/** A lane as 16 sixteenth-note characters; positions below are sixteenths (0, 4, 8, 12 are the beats). */
+const lane = (s: Section, kind: DrumKind) => lane16(s.drums[kind]);
+const hitsAt = (pattern: string, sixteenths: number[]) => sixteenths.every((i) => pattern[i] !== '.');
+const hitSet = (pattern: string) => [...pattern].flatMap((c, i) => (c === '.' ? [] : [i]));
+const countHits = (s: Section) => DRUM_KINDS.reduce((a, k) => a + hitSet(lane(s, k)).length, 0);
+/** Snare or clap: either one can carry the backbeat. */
+const backHits = (s: Section) => new Set([...hitSet(lane(s, 'snare')), ...hitSet(lane(s, 'clap'))]);
+const BEATS = [0, 4, 8, 12];
+const ANDS = [2, 6, 10, 14];
+const isHalf = (x: number) => x % 1 !== 0;
+const posInBar = (step: number) => step - Math.floor(step / STEPS_PER_BAR) * STEPS_PER_BAR;
+const avgLen = (s: Section) => (s.melody.length ? s.melody.reduce((a, n) => a + n.len, 0) / s.melody.length : 0);
+const FILL_TEXT: Record<Fill, string> = { roll: 'a snare roll', stop: 'a drop-out' };
 const byName = (song: Song, name: string) => song.sections.find((x) => x.name.toLowerCase() === name.toLowerCase());
 const avgPitch = (song: Song, s: Section) =>
   s.melody.length ? s.melody.reduce((a, n) => a + melodyMidi(n.degree, song.key, song.mode), 0) / s.melody.length : 0;
@@ -169,7 +190,7 @@ export const RULES = {
   },
   syncopated: {
     text: () => 'Start a note on an "&" and hold it across the next beat',
-    check: (c: Ctx) => c.notes.some((n) => n.step % 2 === 1 && n.len >= 2),
+    check: (c: Ctx) => c.notes.some((n) => n.step % 2 === 1 && n.len >= 1.5),
   },
   offbeats: {
     text: (n: number) => `Start at least ${n} notes on an "&" (between beats)`,
@@ -287,20 +308,183 @@ export const RULES = {
     },
   },
   // --- drums
-  kickOnOne: { text: () => 'Kick drum on beat 1', check: (c: Ctx) => lane(c, 'kick')[0] === 'x' },
-  fourOnFloor: { text: () => 'Kick on every beat (1, 2, 3, 4)', check: (c: Ctx) => hitsAt(lane(c, 'kick'), [0, 2, 4, 6]) },
-  backbeat: { text: () => 'Snare on beats 2 and 4 (the backbeat)', check: (c: Ctx) => hitsAt(lane(c, 'snare'), [2, 6]) },
+  kickOnOne: { text: () => 'Kick drum on beat 1', check: (c: Ctx) => lane(c.s, 'kick')[0] === 'x' },
+  fourOnFloor: { text: () => 'Kick on every beat (1, 2, 3, 4)', check: (c: Ctx) => hitsAt(lane(c.s, 'kick'), BEATS) },
+  backbeat: { text: () => 'Snare on beats 2 and 4 (the backbeat)', check: (c: Ctx) => hitsAt(lane(c.s, 'snare'), [4, 12]) },
   halfTime: {
     text: () => 'Half-time: snare only on beat 3',
-    check: (c: Ctx) => lane(c, 'snare') === '....x...',
+    check: (c: Ctx) => hitSet(lane(c.s, 'snare')).join() === '8',
   },
-  hatEighths: { text: () => 'Hi-hat on every eighth note', check: (c: Ctx) => lane(c, 'hat') === 'xxxxxxxx' },
-  hatBeats: { text: () => 'Hi-hat on every beat', check: (c: Ctx) => hitsAt(lane(c, 'hat'), [0, 2, 4, 6]) },
+  hatEighths: { text: () => 'Hi-hat on every eighth note', check: (c: Ctx) => hitsAt(lane(c.s, 'hat'), [0, 2, 4, 6, 8, 10, 12, 14]) },
+  hatBeats: { text: () => 'Hi-hat on every beat', check: (c: Ctx) => hitsAt(lane(c.s, 'hat'), BEATS) },
   kickOffbeat: {
     text: () => 'Put a kick on an "&" (between beats) for a syncopated push',
-    check: (c: Ctx) => [1, 3, 5, 7].some((i) => lane(c, 'kick')[i] === 'x'),
+    check: (c: Ctx) => ANDS.some((i) => lane(c.s, 'kick')[i] === 'x'),
   },
-  kickOneThree: { text: () => 'Kick on beats 1 and 3', check: (c: Ctx) => hitsAt(lane(c, 'kick'), [0, 4]) },
+  kickOneThree: { text: () => 'Kick on beats 1 and 3', check: (c: Ctx) => hitsAt(lane(c.s, 'kick'), [0, 8]) },
+  // --- pop drums (sixteenths)
+  hatSixteenths: {
+    text: () => 'Hi-hat on every sixteenth note (1 e & a, 2 e & a...)',
+    check: (c: Ctx) => hitSet(lane(c.s, 'hat')).length === 16,
+  },
+  hatRoll: {
+    text: () => 'Add a hi-hat roll somewhere (tap a hi-hat square again to make it a roll)',
+    check: (c: Ctx) => lane(c.s, 'hat').includes('r'),
+  },
+  clapBackbeat: { text: () => 'Clap on beats 2 and 4', check: (c: Ctx) => hitsAt(lane(c.s, 'clap'), [4, 12]) },
+  backbeatAny: {
+    text: () => 'Snare or clap on beats 2 and 4',
+    check: (c: Ctx) => [4, 12].every((i) => backHits(c.s).has(i)),
+  },
+  halfTimeAny: {
+    text: () => 'Half-time: snare or clap on beat 3, and not on 2 or 4',
+    check: (c: Ctx) => backHits(c.s).has(8) && !backHits(c.s).has(4) && !backHits(c.s).has(12),
+  },
+  openHatOffbeats: {
+    text: () => 'Open hi-hat on every "&" (the off-beat "tss")',
+    check: (c: Ctx) => hitsAt(lane(c.s, 'open'), ANDS),
+  },
+  kickSixteenth: {
+    text: () => 'Put a kick on an "e" or "a" (a sixteenth between the eighths)',
+    check: (c: Ctx) => hitSet(lane(c.s, 'kick')).some((i) => i % 2 === 1),
+  },
+  kickAtMost: {
+    text: (n: number) => `Keep it to ${n} kicks or fewer, so each one counts`,
+    check: (c: Ctx, n: number) => hitSet(lane(c.s, 'kick')).length > 0 && hitSet(lane(c.s, 'kick')).length <= n,
+  },
+  dembow: {
+    text: () => 'Snare on the dembow: the "a" of 1, the "&" of 2, the "a" of 3, the "&" of 4',
+    check: (c: Ctx) => hitsAt(lane(c.s, 'snare'), [3, 6, 11, 14]),
+  },
+  swung: {
+    text: () => 'Swing it: set the feel to Light swing or Shuffle (Song tab)',
+    check: (c: Ctx) => (c.song.swing ?? 0) > 0,
+  },
+  fillIs: {
+    text: (name: string, fill: Fill) => `End the ${name} with ${FILL_TEXT[fill]}`,
+    check: (c: Ctx, name: string, fill: Fill) => byName(c.song, name)?.fill === fill,
+  },
+  fillHere: {
+    text: (fill: Fill) => `End with ${FILL_TEXT[fill]} (Drums tab, "Last bar")`,
+    check: (c: Ctx, fill: Fill) => c.s.fill === fill,
+  },
+  halfTimeIn: {
+    text: (name: string) => `Make the ${name} half-time: snare or clap on beat 3 only`,
+    check: (c: Ctx, name: string) => {
+      const s = byName(c.song, name);
+      return !!s && backHits(s).has(8) && !backHits(s).has(4) && !backHits(s).has(12);
+    },
+  },
+  backbeatIn: {
+    text: (name: string) => `Give the ${name} a full backbeat: snare or clap on 2 and 4`,
+    check: (c: Ctx, name: string) => {
+      const s = byName(c.song, name);
+      return !!s && backHits(s).has(4) && backHits(s).has(12);
+    },
+  },
+  // --- chord rhythm and the push
+  compRhythm: {
+    text: () => 'Give the chords a rhythm instead of holding them (Chords tab, "Chord rhythm")',
+    check: (c: Ctx) => !!c.s.comp && hitSet(lane16(c.s.comp)).length > 1,
+  },
+  compOffbeats: {
+    text: (n: number) => `Strike the chords on at least ${n} off-beats (between the beats)`,
+    check: (c: Ctx, n: number) => hitSet(lane16(c.s.comp ?? 'x')).filter((i) => i % 4 !== 0).length >= n,
+  },
+  compNotOnOne: {
+    text: () => 'Leave beat 1 out of the chord rhythm, so the chords answer the kick',
+    check: (c: Ctx) => !!c.s.comp && lane16(c.s.comp)[0] === '.' && hitSet(lane16(c.s.comp)).length > 0,
+  },
+  pushed: {
+    text: () => 'Push the chords: they arrive an eighth early, before each bar line (Chords tab)',
+    check: (c: Ctx) => !!c.s.push,
+  },
+  pushedIn: {
+    text: (name: string) => `Push the chords in the ${name}`,
+    check: (c: Ctx, name: string) => !!byName(c.song, name)?.push,
+  },
+  compIn: {
+    text: (name: string) => `Give the ${name}'s chords a rhythm (not held)`,
+    check: (c: Ctx, name: string) => {
+      const s = byName(c.song, name);
+      return !!s?.comp && hitSet(lane16(s.comp)).length > 1;
+    },
+  },
+  bassKickIn: {
+    text: (name: string) => `Lock the ${name}'s bass to the kick`,
+    check: (c: Ctx, name: string) => byName(c.song, name)?.bass === 'kick',
+  },
+  // --- hook rhythm (sixteenths)
+  sixteenthNotes: {
+    text: (n: number) => `Start at least ${n} notes on an "e" or "a" (sixteenths between the eighths)`,
+    check: (c: Ctx, n: number) => c.notes.filter((x) => isHalf(x.step)).length >= n,
+  },
+  shortNotes: {
+    text: (n: number) => `Use at least ${n} short notes (half a beat or less)`,
+    check: (c: Ctx, n: number) => c.notes.filter((x) => x.len <= 1).length >= n,
+  },
+  pushNote: {
+    text: () => 'Push a note: start it just before a bar line (on the last "&" or "a") and hold it over beat 1',
+    check: (c: Ctx) =>
+      c.notes.some((n) => {
+        const pos = posInBar(n.step);
+        const nextBar = n.step - pos + STEPS_PER_BAR;
+        return pos >= STEPS_PER_BAR - 1 && n.step + n.len > nextBar && nextBar < c.s.bars * STEPS_PER_BAR;
+      }),
+  },
+  pushNoteFits: {
+    text: () => 'Make a pushed note green: it belongs to the chord that is coming',
+    check: (c: Ctx) =>
+      c.notes.some((n) => {
+        const pos = posInBar(n.step);
+        const nextBar = n.step - pos + STEPS_PER_BAR;
+        return pos >= STEPS_PER_BAR - 1 && n.step + n.len > nextBar && isChordTone(c, n);
+      }),
+  },
+  repeatedNotes: {
+    text: (n: number) => `Hit the same note ${n} times in a row (a rhythmic hook)`,
+    check: (c: Ctx, n: number) => {
+      let run = 1;
+      for (let i = 1; i < c.notes.length; i++) {
+        run = c.notes[i].degree === c.notes[i - 1].degree ? run + 1 : 1;
+        if (run >= n) return true;
+      }
+      return n <= 1 && c.notes.length > 0;
+    },
+  },
+  startsAfterOne: {
+    text: () => 'Start the melody after beat 1: leave the downbeat empty and come in late',
+    check: (c: Ctx) => c.notes.length > 0 && c.notes[0].step > 0 && c.notes[0].step < STEPS_PER_BAR,
+  },
+  restOnOne: {
+    text: (n: number) => `In at least ${n} bars, leave beat 1 silent and come in after it`,
+    check: (c: Ctx, n: number) =>
+      Array.from({ length: c.s.bars }, (_, b) => {
+        const start = b * STEPS_PER_BAR;
+        const covered = c.notes.some((x) => x.step <= start && x.step + x.len > start);
+        return !covered && notesInBar(c, b).length > 0;
+      }).filter(Boolean).length >= n,
+  },
+  melodyBusier: {
+    text: (a: string, b: string) => `Give the ${a} more melody notes than the ${b} (it talks, the other sings)`,
+    check: (c: Ctx, a: string, b: string) => {
+      const sa = byName(c.song, a);
+      const sb = byName(c.song, b);
+      return !!sa && !!sb && sb.melody.length > 0 && sa.melody.length > sb.melody.length;
+    },
+  },
+  longerNotes: {
+    text: (a: string, b: string) => `Make the ${a}'s notes longer on average than the ${b}'s`,
+    check: (c: Ctx, a: string, b: string) => {
+      const sa = byName(c.song, a);
+      const sb = byName(c.song, b);
+      return !!sa && !!sb && sa.melody.length > 0 && sb.melody.length > 0 && avgLen(sa) > avgLen(sb);
+    },
+  },
+  tempoRange: {
+    text: (lo: number, hi: number) => `Set the tempo between ${lo} and ${hi} BPM`,
+    check: (c: Ctx, lo: number, hi: number) => c.song.bpm >= lo && c.song.bpm <= hi,
+  },
   // --- song form
   hasSection: { text: (name: string) => `Have a section called ${name}`, check: (c: Ctx, name: string) => !!byName(c.song, name) },
   playsAtLeast: {

@@ -14,7 +14,9 @@ type Voices = {
   bass: Tone.MonoSynth;
   kick: Tone.MembraneSynth;
   snare: Tone.NoiseSynth;
+  clap: Tone.NoiseSynth;
   hat: Tone.NoiseSynth;
+  open: Tone.NoiseSynth;
 };
 
 let voices: Voices | null = null;
@@ -59,7 +61,21 @@ function v(): Voices {
     envelope: { attack: 0.001, decay: 0.045, sustain: 0 },
     volume: -22,
   }).connect(hatFilter);
-  voices = { melody, pad, bass, kick, snare, hat };
+  // A clap is a short, band-limited burst; a little room makes it sound like hands, not hiss.
+  const clapFilter = new Tone.Filter({ frequency: 1300, type: 'bandpass', Q: 0.9 }).connect(room);
+  clapFilter.connect(Tone.getDestination());
+  const clap = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.002, decay: 0.12, sustain: 0 },
+    volume: -14,
+  }).connect(clapFilter);
+  const openFilter = new Tone.Filter(7000, 'highpass').toDestination();
+  const open = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.002, decay: 0.28, sustain: 0 },
+    volume: -25,
+  }).connect(openFilter);
+  voices = { melody, pad, bass, kick, snare, clap, hat, open };
   return voices;
 }
 
@@ -99,8 +115,14 @@ function play1(vv: ReturnType<typeof v>, kind: EventKind, midi: number[], second
     case 'snare':
       vv.snare.triggerAttackRelease('16n', time);
       break;
+    case 'clap':
+      vv.clap.triggerAttackRelease('16n', time);
+      break;
     case 'hat':
       vv.hat.triggerAttackRelease('32n', time, 0.6);
+      break;
+    case 'open':
+      vv.open.triggerAttackRelease('8n', time, 0.7);
       break;
   }
 }
@@ -129,6 +151,7 @@ type PlayOptions = {
 };
 
 let session = 0;
+/** Length of what is playing, in eighth-note steps. */
 let currentTotal = 0;
 let endCallback: (() => void) | null = null;
 
@@ -168,35 +191,41 @@ export async function play(source: () => Rendered, options: PlayOptions = {}): P
   t.bpm.value = first.bpm;
   currentTotal = first.total;
   endCallback = options.onEnd ?? null;
-  let counter = 0;
+  // The clock ticks in sixteenths; steps are eighths, so every other tick lands on a half step.
+  let ticks = 0;
 
   t.scheduleRepeat((time) => {
     const r = source();
     currentTotal = r.total;
     if (t.bpm.value !== r.bpm) t.bpm.value = r.bpm;
-    if (!options.loop && counter >= r.total) {
-      if (counter === r.total) Tone.getDraw().schedule(() => mySession === session && stop(), time + 0.4);
-      counter++;
+    const end = r.total * 2;
+    if (!options.loop && ticks >= end) {
+      if (ticks === end) Tone.getDraw().schedule(() => mySession === session && stop(), time + 0.4);
+      ticks++;
       return;
     }
-    const step = counter % r.total;
+    const step = (ticks % end) / 2;
     const stepSeconds = 30 / r.bpm;
-    for (const e of eventsAt(r, step)) trigger(e.kind, e.midi, e.dur * stepSeconds, time);
+    for (const e of eventsAt(r, step)) trigger(e.kind, e.midi, e.dur * stepSeconds, time + (e.nudge ?? 0) * stepSeconds);
     if (options.onStep) {
       const cb = options.onStep;
       Tone.getDraw().schedule(() => mySession === session && cb(step), time);
     }
-    counter++;
-  }, '8n', 0);
+    ticks++;
+  }, '16n', 0);
   t.start('+0.05');
 }
 
-/** Nearest eighth-note step currently sounding, for recording live input. */
-export function currentStep(): number | null {
+/**
+ * Nearest grid step currently sounding, for recording live input: eighths by default,
+ * sixteenths (half steps) when `sixteenths` is set.
+ */
+export function currentStep(sixteenths = false): number | null {
   const t = Tone.getTransport();
   if (t.state !== 'started' || currentTotal === 0) return null;
   const ticks = t.getTicksAtTime(Tone.immediate());
-  const step = Math.round(ticks / (t.PPQ / 2));
+  const per = sixteenths ? 2 : 1;
+  const step = Math.round((ticks / (t.PPQ / 2)) * per) / per;
   return ((step % currentTotal) + currentTotal) % currentTotal;
 }
 
@@ -212,7 +241,7 @@ export async function previewChord(midi: number[], bassNote?: number, seconds = 
   if (bassNote !== undefined) trigger('bass', [bassNote], seconds, now);
 }
 
-export async function previewDrum(kind: 'kick' | 'snare' | 'hat'): Promise<void> {
+export async function previewDrum(kind: 'kick' | 'snare' | 'clap' | 'hat' | 'open'): Promise<void> {
   await unlockAudio();
   trigger(kind, [], 0.1, Tone.now());
 }

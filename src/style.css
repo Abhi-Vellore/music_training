@@ -746,7 +746,24 @@ button:disabled { opacity: 0.4; cursor: default; }
 .inv-bar { width: 3.2rem; color: var(--muted); font-size: 0.8rem; flex: 0 0 auto; }
 .inv-row .chip { display: flex; flex-direction: column; align-items: center; flex: 1; border-radius: 10px; }
 .inv-row .chip small { color: var(--muted); font-size: 0.65rem; }
-.drum-grid { display: grid; grid-template-columns: 3.4rem repeat(8, 1fr); gap: 4px; align-items: center; }
+.drum-grid { display: grid; grid-template-columns: 4.2rem repeat(8, 1fr); gap: 4px; align-items: center; }
+.drum-grid + .drum-grid { margin-top: 0.6rem; }
+.drum-half { font-size: 0.7rem; color: var(--muted); }
+.drum-cell.on.lane-clap { background: #d9a441; }
+.drum-cell.on.lane-open { background: #5aa9e6; }
+.drum-cell.roll { background-image: repeating-linear-gradient(90deg, transparent 0 5px, rgba(0,0,0,0.45) 5px 8px); }
+.drum-pads { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; touch-action: manipulation; }
+.drum-pad { min-height: 3.6rem; border: none; border-radius: 12px; background: var(--panel-hi); color: var(--text); font-size: 0.8rem; user-select: none; -webkit-user-select: none; box-shadow: inset 0 -4px 0 rgba(0,0,0,0.25); }
+.drum-pad.lane-kick { box-shadow: inset 0 -4px 0 var(--f-dom); }
+.drum-pad.lane-snare { box-shadow: inset 0 -4px 0 var(--f-pre); }
+.drum-pad.lane-clap { box-shadow: inset 0 -4px 0 #d9a441; }
+.drum-pad.lane-hat { box-shadow: inset 0 -4px 0 var(--f-tonic); }
+.drum-pad.lane-open { box-shadow: inset 0 -4px 0 #5aa9e6; }
+.drum-pad:active { transform: scale(0.96); filter: brightness(1.3); }
+.pads-wrap { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.8rem; }
+.seg { display: inline-flex; gap: 2px; }
+.roll.fine { --cell: 1.55rem; }
+.comp-controls { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.6rem 0; }
 .drum-label { font-size: 0.75rem; color: var(--muted); }
 .drum-cell { aspect-ratio: 1; border: none; border-radius: 8px; background: #1a1a1d; }
 .drum-cell.beat { background: #222227; }
@@ -781,6 +798,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 .level { display: inline-flex; gap: 2px; }
 
 /* Fast repeated taps (placing notes, drum hits) must not be eaten by double-tap-to-zoom on iOS. */
-button, .roll, .drum-grid, .bars, .palette { touch-action: manipulation; }
+button, .roll, .drum-grid, .drum-pads, .bars, .palette { touch-action: manipulation; }
 
 .build-id { color: var(--muted); font-size: 0.7rem; text-align: center; margin-top: 1rem; }
