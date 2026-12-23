@@ -603,7 +603,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
           const roll = c === 'r';
           grid.append(
             h('button', {
-              class: `drum-cell${on ? ' on' : ''}${roll ? ' roll' : ''}${step % 2 === 0 ? ' beat' : ''} lane-${kind}`,
+              class: `drum-cell${on ? ' on' : ''}${roll ? ' hat-roll' : ''}${step % 2 === 0 ? ' beat' : ''} lane-${kind}`,
               data: { step: String(step), kind },
               attrs: { 'aria-label': `${DRUM_LABEL[kind]} on ${count(step)}${roll ? ', roll' : on ? ', on' : ''}` },
               onclick: () => {

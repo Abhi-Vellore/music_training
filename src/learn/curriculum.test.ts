@@ -3,7 +3,7 @@ import { ALL_LESSONS, COURSE } from './curriculum';
 import { courseMinutes, lessonMinutes } from './estimate';
 import { makeQuestion, QUIZZES, type QuizId } from './quizzes';
 import { checkRule, jamScore, ruleText } from './rules';
-import { seeded } from './types';
+import { seeded, type ComposeStep } from './types';
 import { songFromSpec } from '../song/notation';
 import { render } from '../song/render';
 import { chordAtStep, STEPS_PER_BAR } from '../song/model';
@@ -111,32 +111,35 @@ describe('course size', () => {
   });
 });
 
-describe('capstone carry-forward', () => {
-  const steps = ALL_LESSONS.flatMap(({ lesson }) => lesson.steps).filter((s) => s.kind === 'compose' && s.carry);
-  it('chains several lessons onto one song', () => expect(steps.length).toBeGreaterThanOrEqual(4));
-  it('replaying a chorus lesson after the song has grown still edits the chorus', () => {
-    const last = steps[steps.length - 1];
-    if (last.kind !== 'compose') throw new Error('unreachable');
-    const finished = songFromSpec(last.solution);
-    for (const step of steps.slice(0, 2)) {
-      if (step.kind !== 'compose') continue;
-      const song = step.carry!.from ? step.carry!.from(finished) : finished;
-      expect(song.sections[0].name).toBe('Chorus');
-      expect(song.arrangement).toEqual(finished.arrangement);
-    }
-  });
-  steps.slice(1).forEach((step, i) => {
-    if (step.kind !== 'compose' || !step.carry) return;
-    it(`${step.title}: starts from the previous answer, keeps its chorus, and still has work to do`, () => {
-      const prev = steps[i];
-      if (prev.kind !== 'compose') throw new Error('unreachable');
-      const before = songFromSpec(prev.solution);
-      const song = step.carry!.from ? step.carry!.from(before) : before;
-      const chorus = (x: typeof song) => x.sections.find((s) => s.name === 'Chorus')!;
-      expect(chorus(song).chords).toEqual(chorus(before).chords);
-      expect(chorus(song).melody).toEqual(chorus(before).melody);
-      expect(song.arrangement.every((id) => song.sections.some((s) => s.id === id))).toBe(true);
-      expect(step.rules.every((r) => checkRule(song, r))).toBe(false);
+describe('songs that grow across lessons', () => {
+  const all = ALL_LESSONS.flatMap(({ lesson }) => lesson.steps).filter((s): s is ComposeStep => s.kind === 'compose' && !!s.carry);
+  const chains = new Map<string, ComposeStep[]>();
+  for (const s of all) chains.set(s.carry!.id, [...(chains.get(s.carry!.id) ?? []), s]);
+
+  it('there are two of them: "My song" and "My pop song"', () => expect([...chains.keys()].sort()).toEqual(['capstone-song', 'pop-song']));
+
+  for (const [id, steps] of chains) {
+    describe(id, () => {
+      it('chains several lessons onto one song', () => expect(steps.length).toBeGreaterThanOrEqual(4));
+      it('replaying a chorus lesson after the song has grown still edits the chorus', () => {
+        const finished = songFromSpec(steps[steps.length - 1].solution);
+        for (const step of steps.slice(0, 2)) {
+          const song = step.carry!.from ? step.carry!.from(finished) : finished;
+          expect(song.sections[0].name).toBe('Chorus');
+          expect(song.arrangement).toEqual(finished.arrangement);
+        }
+      });
+      steps.slice(1).forEach((step, i) => {
+        it(`${step.title}: starts from the previous answer, keeps its chorus, and still has work to do`, () => {
+          const before = songFromSpec(steps[i].solution);
+          const song = step.carry!.from ? step.carry!.from(before) : before;
+          const chorus = (x: typeof song) => x.sections.find((s) => s.name === 'Chorus')!;
+          expect(chorus(song).chords).toEqual(chorus(before).chords);
+          expect(chorus(song).melody).toEqual(chorus(before).melody);
+          expect(song.arrangement.every((id) => song.sections.some((s) => s.id === id))).toBe(true);
+          expect(step.rules.every((r) => checkRule(song, r))).toBe(false);
+        });
+      });
     });
-  });
+  }
 });

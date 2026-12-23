@@ -395,6 +395,14 @@ export const RULES = {
     text: () => 'Leave beat 1 out of the chord rhythm, so the chords answer the kick',
     check: (c: Ctx) => !!c.s.comp && lane16(c.s.comp)[0] === '.' && hitSet(lane16(c.s.comp)).length > 0,
   },
+  compMatchesKick: {
+    text: () => 'Make the chords strike exactly where the kick hits (at least 3 hits)',
+    check: (c: Ctx) => {
+      const comp = hitSet(lane16(c.s.comp ?? 'x'));
+      const kick = hitSet(lane(c.s, 'kick'));
+      return comp.length >= 3 && comp.join() === kick.join();
+    },
+  },
   pushed: {
     text: () => 'Push the chords: they arrive an eighth early, before each bar line (Chords tab)',
     check: (c: Ctx) => !!c.s.push,
@@ -433,12 +441,13 @@ export const RULES = {
       }),
   },
   pushNoteFits: {
-    text: () => 'Make a pushed note green: it belongs to the chord that is coming',
+    text: () => 'Make a pushed note belong to the chord that is coming (it lands early on that chord)',
     check: (c: Ctx) =>
       c.notes.some((n) => {
         const pos = posInBar(n.step);
         const nextBar = n.step - pos + STEPS_PER_BAR;
-        return pos >= STEPS_PER_BAR - 1 && n.step + n.len > nextBar && isChordTone(c, n);
+        const coming = c.s.chords[Math.floor(nextBar / STEPS_PER_BAR) % c.s.bars];
+        return pos >= STEPS_PER_BAR - 1 && n.step + n.len > nextBar && fitsChord(n.degree, coming, c.song.mode);
       }),
   },
   repeatedNotes: {

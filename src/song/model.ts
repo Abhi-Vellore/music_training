@@ -82,7 +82,7 @@ export const POP_PRESETS: { id: string; label: string; drums: Drums }[] = [
   {
     id: 'dance',
     label: 'Dance pop',
-    drums: { kick: 'x...x...x...x...', snare: '................', clap: '....x.......x...', hat: '..x...x...x...x.', open: '..x...x...x...x.' },
+    drums: { kick: 'x...x...x...x...', snare: '................', clap: '....x.......x...', hat: 'x...x...x...x...', open: '..x...x...x...x.' },
   },
   {
     id: 'trap',

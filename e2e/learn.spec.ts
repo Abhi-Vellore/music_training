@@ -35,7 +35,7 @@ test('first lesson end to end through the real UI, then progress survives a relo
   await page.getByRole('button', { name: 'Back to lessons' }).click();
 
   await page.reload();
-  await expect(page.getByText(/^1 of 104 lessons/)).toBeVisible();
+  await expect(page.getByText(/^1 of 131 lessons/)).toBeVisible();
   await expect(hero).toContainText('Continue');
   await expect(hero).toContainText('Bars and the');
   await expect(page.locator('.lesson-row.done')).toHaveCount(1);
@@ -114,12 +114,12 @@ test('choosing chords from the palette', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('every one of the 104 lessons renders every step without errors', async ({ page }) => {
-  test.setTimeout(240_000);
+test('every one of the 131 lessons renders every step without errors', async ({ page }) => {
+  test.setTimeout(300_000);
   const errors = watchErrors(page);
   await freshStart(page);
   const total = await page.locator('.lesson-row').count();
-  expect(total).toBe(104);
+  expect(total).toBe(131);
   let steps = 0;
   for (let i = 0; i < total; i++) {
     const row = page.locator('.lesson-row').nth(i);
@@ -136,7 +136,7 @@ test('every one of the 104 lessons renders every step without errors', async ({ 
     await page.getByRole('button', { name: 'Back to lessons' }).click();
   }
   console.log(`walked ${steps} steps across ${total} lessons`);
-  await expect(page.getByText(/^104 of 104 lessons/)).toBeVisible();
+  await expect(page.getByText(/^131 of 131 lessons/)).toBeVisible();
   await expect(page.locator('.hero')).toContainText('Course complete');
   expect(errors).toEqual([]);
 });
