@@ -12,6 +12,7 @@
     "icons": "node scripts/generate-icons.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.2",
