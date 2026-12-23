@@ -17,6 +17,8 @@ export default defineConfig({
     ...(forPhone ? [basicSsl()] : []),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registered from main.ts so a failed registration (e.g. a reload mid-install) is handled.
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Commute Music',
