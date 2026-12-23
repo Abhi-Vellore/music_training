@@ -1,4 +1,4 @@
-import { h, clear } from './dom';
+import { h, clear, icon } from './dom';
 import { songEditor } from './editor';
 import { play, previewMelody, stop, currentStep, unlockAudio } from '../audio/engine';
 import { songFromSpec } from '../song/notation';
@@ -188,7 +188,7 @@ export function composeStep(step: ComposeStep, done: () => void): StepHandle {
     clear(
       checks,
       ...step.rules.map((r, i) =>
-        h('li', { class: results[i] ? 'ok' : '' }, h('span', { class: 'tick', text: results[i] ? '✓' : '○' }), ruleText(r)),
+        h('li', { class: results[i] ? 'ok' : '' }, h('span', { class: 'tick' }, icon(results[i] ? 'check' : 'ring')), ruleText(r)),
       ),
     );
     const all = results.every(Boolean);

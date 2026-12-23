@@ -1,4 +1,4 @@
-import { h, clear } from './dom';
+import { h, clear, icon } from './dom';
 import {
   BASS_STYLES,
   DRUM_PRESETS,
@@ -631,12 +631,15 @@ export function songEditor(opts: EditorOptions): EditorHandle {
           h('b', { text: s.name }),
           h('button', { class: 'chip small', text: '↑', attrs: { 'aria-label': `Move ${s.name} earlier` }, onclick: () => move(-1) }),
           h('button', { class: 'chip small', text: '↓', attrs: { 'aria-label': `Move ${s.name} later` }, onclick: () => move(1) }),
-          h('button', {
-            class: 'chip small',
-            text: '✕',
-            attrs: { 'aria-label': `Take ${s.name} out of the order` },
-            onclick: () => commit({ ...song, arrangement: song.arrangement.filter((_, k) => k !== i) }),
-          }),
+          h(
+            'button',
+            {
+              class: 'chip small',
+              attrs: { 'aria-label': `Take ${s.name} out of the order` },
+              onclick: () => commit({ ...song, arrangement: song.arrangement.filter((_, k) => k !== i) }),
+            },
+            icon('close'),
+          ),
         ),
       );
     });

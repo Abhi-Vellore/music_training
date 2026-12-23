@@ -768,3 +768,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 .jam-stats { color: var(--muted); }
 
 [hidden] { display: none !important; }
+
+/* SVG icons inherit the text colour and sit on the text baseline. */
+.icon { display: inline-block; vertical-align: -0.125em; flex: 0 0 auto; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; }
+.big-check .icon { width: 3rem; height: 3rem; }
+.level { display: inline-flex; gap: 2px; }
+
+/* Fast repeated taps (placing notes, drum hits) must not be eaten by double-tap-to-zoom on iOS. */
+button, .roll, .drum-grid, .bars, .palette { touch-action: manipulation; }

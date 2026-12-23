@@ -1,4 +1,4 @@
-import { h, clear } from './dom';
+import { h, clear, icon } from './dom';
 import type { Navigator, Screen } from './shell';
 import { songEditor, type EditorHandle } from './editor';
 import { deleteSong, getSong, saveSong } from '../storage/songs';
@@ -76,10 +76,10 @@ export function songScreen(id: string): Screen {
         h(
           'header',
           { class: 'lesson-head' },
-          h('button', { class: 'icon-button', text: '←', attrs: { 'aria-label': 'Back to Studio' }, onclick: () => nav.back() }),
+          h('button', { class: 'icon-button', attrs: { 'aria-label': 'Back to Studio' }, onclick: () => nav.back() }, icon('back')),
           h('div', { class: 'lesson-title' }, h('small', { text: 'Studio' }), title),
           status,
-          h('button', { class: 'icon-button', text: '⋯', attrs: { 'aria-label': 'Song menu' }, onclick: () => (menu.hidden = !menu.hidden) }),
+          h('button', { class: 'icon-button', attrs: { 'aria-label': 'Song menu' }, onclick: () => (menu.hidden = !menu.hidden) }, icon('menu')),
         ),
         menu,
         editor.el,

@@ -1,4 +1,4 @@
-import { h, clear } from './dom';
+import { h, clear, icon } from './dom';
 import type { Navigator, Screen } from './shell';
 import { ALL_LESSONS, COURSE } from '../learn/curriculum';
 import { courseMinutes, lessonMinutes, unitMinutes } from '../learn/estimate';
@@ -85,7 +85,7 @@ export function homeScreen(): Screen {
               h(
                 'button',
                 { class: `lesson-row${p.completed.includes(l.id) ? ' done' : ''}`, onclick: () => nav.go(lessonScreen(l.id)) },
-                h('span', { class: 'tick', text: p.completed.includes(l.id) ? '✓' : '' }),
+                h('span', { class: 'tick' }, p.completed.includes(l.id) ? icon('check') : null),
                 h('span', { class: 'lesson-row-text' }, h('b', { text: l.title }), h('small', { text: l.summary })),
                 h('small', { class: 'mins', text: `${Math.round(lessonMinutes(l))}m` }),
               ),
@@ -214,7 +214,11 @@ export function homeScreen(): Screen {
                 'button',
                 { class: 'skill', onclick: () => start([id], QUIZ_NAMES[id]) },
                 h('b', { text: QUIZ_NAMES[id] }),
-                h('small', { text: '●'.repeat(p.buckets[id] ?? 1) + '○'.repeat(5 - (p.buckets[id] ?? 1)) }),
+                h(
+                  'small',
+                  { class: 'level', attrs: { 'aria-label': `Level ${p.buckets[id] ?? 1} of 5` } },
+                  ...[1, 2, 3, 4, 5].map((n) => icon(n <= (p.buckets[id] ?? 1) ? 'dot' : 'ring', '0.8em')),
+                ),
               ),
             ),
           ),

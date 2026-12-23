@@ -1,4 +1,4 @@
-import { h, clear } from './dom';
+import { h, clear, icon } from './dom';
 import type { Navigator, Screen } from './shell';
 import { ALL_LESSONS, findLesson } from '../learn/curriculum';
 import { makeQuestion } from '../learn/quizzes';
@@ -30,7 +30,7 @@ export function lessonScreen(lessonId: string): Screen {
       const header = h(
         'header',
         { class: 'lesson-head' },
-        h('button', { class: 'icon-button', text: '✕', attrs: { 'aria-label': 'Close lesson' }, onclick: () => nav.back() }),
+        h('button', { class: 'icon-button', attrs: { 'aria-label': 'Close lesson' }, onclick: () => nav.back() }, icon('close')),
         h('div', { class: 'lesson-title' }, h('small', { text: unit.title }), h('b', { text: lesson.title })),
       );
       root.append(header, dots, body);
@@ -94,7 +94,7 @@ export function lessonScreen(lessonId: string): Screen {
           h(
             'div',
             { class: 'step finish' },
-            h('p', { class: 'big-check', text: '✓' }),
+            h('p', { class: 'big-check' }, icon('check')),
             h('h2', { text: 'Lesson complete' }),
             h('p', { text: lesson.summary }),
             following
