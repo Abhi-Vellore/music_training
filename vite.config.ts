@@ -10,8 +10,12 @@ const forPhone = process.env.PHONE === '1';
 // GitHub Pages serves from /<repo>/; the deploy workflow sets this.
 const base = process.env.BASE_PATH ?? '/';
 
+// Shown in the app so you can tell which version a phone is running.
+const build = process.env.BUILD_ID ?? new Date().toISOString().slice(0, 16).replace('T', ' ');
+
 export default defineConfig({
   base,
+  define: { __BUILD__: JSON.stringify(build) },
   server: forPhone ? { host: true, port: 5173 } : undefined,
   plugins: [
     ...(forPhone ? [basicSsl()] : []),
@@ -43,6 +47,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        // Without these the new worker waits for a SKIP_WAITING message nobody sends, so
+        // an installed copy never updated. Now a deploy takes over on the next launch.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

@@ -101,6 +101,7 @@ export function homeScreen(): Screen {
           h('p', { class: 'muted', text: `${p.completed.length} of ${ALL_LESSONS.length} lessons · ${fmtHours(doneMin)} of about ${fmtHours(total)} done` }),
           hero,
           ...units,
+          h('p', { class: 'build-id', text: `Version ${__BUILD__}` }),
         );
       };
 
