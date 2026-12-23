@@ -1,5 +1,5 @@
 import { chordTones, degreeSemitones, mod, type Chord, type Mode } from '../theory/harmony';
-import { DRUM_KINDS, STEPS_PER_BAR, arrangedSections, lane16, sectionSteps, type Section, type Song } from './model';
+import { DRUM_KINDS, STEPS_PER_BAR, arrangedSections, lane16, sectionSteps, usesSixteenths, type Section, type Song } from './model';
 
 export type EventKind = 'melody' | 'pad' | 'bass' | 'kick' | 'snare' | 'clap' | 'hat' | 'open';
 
@@ -189,8 +189,11 @@ export function renderSection(song: Song, section: Section, offset = 0, next: Se
   }
   const swing = song.swing ?? 0;
   if (swing) {
+    // Swing follows what is written, not the grid view: a section with no sixteenths swings
+    // its eighths, so switching the view never changes the sound.
+    const fine = usesSixteenths(section);
     for (const e of events) {
-      const extra = swingNudge(e.step - offset, swing, !!section.sixteenths);
+      const extra = swingNudge(e.step - offset, swing, fine);
       if (extra) e.nudge = (e.nudge ?? 0) + extra;
     }
   }

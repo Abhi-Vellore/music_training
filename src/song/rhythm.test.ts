@@ -79,6 +79,27 @@ describe('swing', () => {
   });
 });
 
+describe('swing follows the music, not the grid view', () => {
+  it('the Shuffle preset swings its "&" hats on a 16th-view section', () => {
+    const song = songFromSpec(loop('I', { drums: 'shuffle', sixteenths: true, swing: 1 }));
+    const offHat = of(render(song).events, 'hat').find((e) => e.step === 1)!;
+    expect(offHat.nudge).toBeCloseTo(1 / 3);
+  });
+
+  it('switching an eighths-only section to the 16th view sounds identical', () => {
+    const eighths = songFromSpec(loop('I V', { drums: 'rock', swing: 1, melody: '0-.2-4.2 1-2-3-4-' }));
+    const view16 = { ...eighths, sections: eighths.sections.map((s) => ({ ...s, sixteenths: true })) };
+    expect(render(view16).events).toEqual(render(eighths).events);
+  });
+
+  it('a section with real sixteenths swings its sixteenths', () => {
+    const song = songFromSpec(loop('I', { drums: 'pop16', swing: 1 }));
+    const hats = of(render(song).events, 'hat');
+    expect(hats.find((e) => e.step === 0.5)!.nudge).toBeCloseTo(1 / 6);
+    expect(hats.find((e) => e.step === 1)!.nudge).toBeUndefined();
+  });
+});
+
 describe('chord rhythm and the push', () => {
   it('strikes chords on the pattern', () => {
     const song = songFromSpec(loop('I IV', { comp: 'offbeats' }));

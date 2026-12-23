@@ -171,7 +171,7 @@ export const u18 = unit('u18', 'Pop grooves', 'Sixteenth notes, claps, dance-pop
       'Two speeds at once',
       [
         'Trap-style pop puts the clap only on beat 3, so the groove feels half as fast, while the hi-hats run in sixteenths with quick rolls. Kicks land in odd places, often on an "a".',
-        'In the 16th grid, tap a hi-hat square twice to make a roll: two hits squeezed into one sixteenth.',
+        'In the 16th grid, tap a lit hi-hat square once more to make it a roll: two hits squeezed into one sixteenth. Tap it again to clear it.',
       ],
       [['Trap at 140 BPM', pl('vi IV I V', { drums: 'trap', bpm: 140, bass: 'kick' })]],
     ),

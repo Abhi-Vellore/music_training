@@ -328,7 +328,7 @@ export const RULES = {
     check: (c: Ctx) => hitSet(lane(c.s, 'hat')).length === 16,
   },
   hatRoll: {
-    text: () => 'Add a hi-hat roll somewhere (tap a hi-hat square again to make it a roll)',
+    text: () => 'Add a hi-hat roll somewhere (tap a lit hi-hat square once more to make it a roll)',
     check: (c: Ctx) => lane(c.s, 'hat').includes('r'),
   },
   clapBackbeat: { text: () => 'Clap on beats 2 and 4', check: (c: Ctx) => hitsAt(lane(c.s, 'clap'), [4, 12]) },
