@@ -15,6 +15,8 @@ export function songScreen(id: string): Screen {
     if (pending) void saveSong(pending);
     pending = null;
   };
+  // Leaving the app (switching away on a phone, closing the tab) saves immediately.
+  const onHide = () => flush();
 
   return {
     async render(root: HTMLElement, nav: Navigator) {
@@ -37,6 +39,8 @@ export function songScreen(id: string): Screen {
         setTimeout(() => URL.revokeObjectURL(url), 5000);
       };
 
+      window.addEventListener('pagehide', onHide);
+      document.addEventListener('visibilitychange', onHide);
       editor = songEditor({
         song,
         layers: ['melody', 'chords', 'bass', 'drums', 'form'],
@@ -87,6 +91,8 @@ export function songScreen(id: string): Screen {
     },
     dispose() {
       flush();
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onHide);
       editor?.dispose();
     },
   };
