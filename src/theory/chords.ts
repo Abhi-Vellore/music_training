@@ -35,3 +35,28 @@ export function triadNoteNames(degree: number, key: string, mode: Mode, baseOcta
 export function triadSemitones(degree: number, key: string, mode: Mode): number[] {
   return triadDegrees(degree).map((d) => degreeToSemitone(d, key, mode));
 }
+
+const mod7 = (n: number) => ((n % 7) + 7) % 7;
+
+/** Short chord name in a key, e.g. degree 5 in C major -> "Am". */
+export function chordName(degree: number, key: string, mode: Mode): string {
+  const root = degreeToNoteName(degree, key, mode).replace(/\d+$/, '');
+  const quality = triadQuality(degree, mode);
+  return root + (quality === 'minor' ? 'm' : quality === 'diminished' ? 'dim' : '');
+}
+
+export type ChordRole = 'root' | '3rd' | '5th';
+
+/** Which part of the chord a melody note is, or null if it is outside the chord. */
+export function roleInChord(melodyDegree: number, chordDegree: number): ChordRole | null {
+  const interval = mod7(melodyDegree - chordDegree);
+  if (interval === 0) return 'root';
+  if (interval === 2) return '3rd';
+  if (interval === 4) return '5th';
+  return null;
+}
+
+/** Scale-step neighbours of a non-chord note that are in the chord: where the tension resolves. */
+export function resolutionsOf(melodyDegree: number, chordDegree: number): number[] {
+  return [melodyDegree - 1, melodyDegree + 1].filter((d) => roleInChord(d, chordDegree) !== null);
+}

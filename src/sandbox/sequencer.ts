@@ -72,12 +72,18 @@ export type PlaybackHandle = {
 };
 
 /** Plays the sketch as a loop. `onStep` drives the playhead, synced via Tone.Draw. */
-export function playSketch(sketch: Sketch, onStep?: (step: number) => void): PlaybackHandle {
-  setBpm(sketch.bpm);
+export function playSketch(
+  source: Sketch | (() => Sketch),
+  onStep?: (step: number) => void,
+): PlaybackHandle {
+  // A getter lets edits made mid-loop be heard on the very next step.
+  const read = typeof source === 'function' ? source : () => source;
+  setBpm(read().bpm);
   const t = transport();
   let step = 0;
 
   const eventId = t.scheduleRepeat((time: number) => {
+    const sketch = read();
     const current = step % STEPS;
     const bar = Math.floor(current / STEPS_PER_BAR);
 

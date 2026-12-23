@@ -25,6 +25,9 @@ body {
 }
 
 #app {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -350,4 +353,221 @@ body {
   padding: 0.6rem;
   white-space: pre;
   min-height: 8rem;
+}
+
+/* --- Compose --- */
+
+:root {
+  --fit: #22453c;
+  --tension: #d9a441;
+}
+
+.compose-header .screen-title {
+  font-size: 1.35rem;
+}
+
+.compose-sub {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.prog-row {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin: 0 -1rem;
+  padding: 0 1rem;
+  scrollbar-width: none;
+}
+
+.prog-chip,
+.swap-chip,
+.chord-name {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.prog-chip {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.75rem;
+}
+
+.prog-chip.active,
+.swap-chip.active,
+.chord-name.editing {
+  border-color: var(--accent);
+  background: var(--fit);
+}
+
+.prog-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.prog-numerals,
+.chord-small {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.chord-big {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.compose-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.line-chords,
+.line-grid {
+  display: grid;
+  grid-template-columns: 1.3rem repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.line-chords {
+  margin-bottom: 4px;
+}
+
+.chord-name {
+  grid-column: span 4;
+  padding: 0.35rem 0;
+}
+
+.row-label {
+  align-self: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.note-cell {
+  aspect-ratio: 5 / 4;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: var(--panel);
+}
+
+.note-cell.fits {
+  background: var(--fit);
+}
+
+.note-cell.on {
+  background: var(--tension);
+}
+
+.note-cell.on.fits {
+  background: var(--accent);
+}
+
+.note-cell.playing {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.swap-row {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 0.6rem;
+}
+
+.swap-row[hidden] {
+  display: none;
+}
+
+.swap-title {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.swap-chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.swap-chip {
+  padding: 0.4rem 0;
+  background: var(--panel-hi);
+}
+
+.compose-explain {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--panel);
+  border-radius: 10px;
+  min-height: 3.4em;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.legend {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+}
+
+.swatch-in {
+  background: var(--accent);
+}
+
+.swatch-out {
+  background: var(--tension);
+}
+
+.compose-controls {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 0.5rem;
+  position: sticky;
+  bottom: 0;
+  margin: auto -1rem calc(-1 * max(1rem, env(safe-area-inset-bottom)));
+  padding: 0.6rem 1rem max(0.6rem, env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--panel);
+}
+
+.play-button {
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #08211b;
+  background: var(--accent);
+  border: none;
+  border-radius: 12px;
+  padding: 0.9rem;
+}
+
+.play-button.playing {
+  color: var(--text);
+  background: var(--panel-hi);
 }
