@@ -23,6 +23,7 @@ export function compose(o: {
   rules: RuleRef[];
   solution: SongSpec;
   save?: boolean;
+  carry?: ComposeStep['carry'];
 }): ComposeStep {
   return { kind: 'compose', ...o };
 }

@@ -1,4 +1,5 @@
 import { h, clear, icon } from './dom';
+import { PALETTE } from '../learn/palette';
 import {
   BASS_STYLES,
   DRUM_PRESETS,
@@ -28,7 +29,6 @@ import {
   romanOf,
   type Chord,
   type Func,
-  type Mode,
 } from '../theory/harmony';
 import { currentStep, play, previewChord, previewDrum, previewMelody, stop } from '../audio/engine';
 import type { Layer } from '../learn/types';
@@ -51,19 +51,6 @@ const LENGTHS = [
   { len: 4, label: '2 beats' },
   { len: 8, label: 'Bar' },
 ];
-
-const PALETTE: Record<Mode, { title: string; chords: string[] }[]> = {
-  major: [
-    { title: 'In the key', chords: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'] },
-    { title: 'Sevenths', chords: ['Imaj7', 'ii7', 'iii7', 'IVmaj7', 'V7', 'vi7'] },
-    { title: 'Color (outside the key)', chords: ['iv', 'bVII', 'bVI', 'bIII', 'V/V', 'V/vi', 'V/ii', 'I7', 'IV7', 'Isus4', 'Vsus4'] },
-  ],
-  minor: [
-    { title: 'In the key', chords: ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'] },
-    { title: 'Sevenths', chords: ['i7', 'iv7', 'VImaj7', 'IIImaj7', 'VII7'] },
-    { title: 'Color', chords: ['V', 'V7', 'IV', 'bII', 'I', 'Vsus4'] },
-  ],
-};
 
 const NEXT_HINT: Record<Func, { text: string; good: Func[] }> = {
   tonic: { text: 'From home, you can go anywhere. Moving away (ii, IV) or pulling (V) are the classic choices.', good: ['predominant', 'dominant', 'tonic'] },
@@ -360,7 +347,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
                 onclick: () => {
                   updateSection((x) => ({ ...x, chords: x.chords.map((old, i) => (i === selectedBar ? c : old)) }));
                   void previewChord(voiceChord(c, song.key), 36 + mod(song.key + c.root - 36, 12));
-                  say(`Bar ${selectedBar + 1} is now ${chordLabel(c)} (${romanOf(c, mode())}): ${FUNCTION_FEEL[f]}. The green notes in the melody grid moved to match.`);
+                  say(`Bar ${selectedBar + 1} is now ${chordLabel(c)} (${romanOf(c, mode())}): ${FUNCTION_FEEL[f]}. Melody colors updated to match.`);
                 },
               },
               h('b', { text: chordLabel(c) }),
@@ -752,17 +739,21 @@ export function songEditor(opts: EditorOptions): EditorHandle {
     }
     if (layer === 'melody' && keysOpen) {
       parts.push(
-        h('button', {
-          class: `ghost-button record${recording ? ' on' : ''}`,
-          text: recording ? '● Recording' : '● Record',
-          onclick: () => {
-            recording = !recording;
-            if (recording && playing !== 'loop') startPlayback('loop');
-            say(recording ? 'Recording: play the keyboard along with the loop. Tap a note in the grid to remove it.' : 'Recording off.');
-            renderTransport();
-            panel.querySelector('.keys-wrap')?.replaceWith(keyboard());
+        h(
+          'button',
+          {
+            class: `ghost-button record${recording ? ' on' : ''}`,
+            onclick: () => {
+              recording = !recording;
+              if (recording && playing !== 'loop') startPlayback('loop');
+              say(recording ? 'Recording: play the keyboard along with the loop. Tap a note in the grid to remove it.' : 'Recording off.');
+              renderTransport();
+              panel.querySelector('.keys-wrap')?.replaceWith(keyboard());
+            },
           },
-        }),
+          icon('dot', '0.8em'),
+          recording ? ' Recording' : ' Record',
+        ),
       );
     }
     clear(transport, ...parts);

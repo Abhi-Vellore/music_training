@@ -7,7 +7,8 @@ import { seeded } from './types';
 import { songFromSpec } from '../song/notation';
 import { render } from '../song/render';
 import { chordAtStep, STEPS_PER_BAR } from '../song/model';
-import { chordTones, degreePc } from '../theory/harmony';
+import { chordTones, degreePc, parseRoman, romanOf } from '../theory/harmony';
+import { PALETTE } from './palette';
 
 describe('every quiz generator', () => {
   for (const id of Object.keys(QUIZZES) as QuizId[]) {
@@ -60,6 +61,18 @@ describe('every lesson', () => {
             const song = songFromSpec(step.solution);
             for (const rule of step.rules) expect([ruleText(rule), checkRule(song, rule)]).toEqual([ruleText(rule), true]);
           });
+          if (step.layers.includes('chords')) {
+            it(`step ${i}: every chord it needs is in the editor's palette`, () => {
+              const song = songFromSpec(step.solution);
+              const offered = new Set(PALETTE[song.mode].flatMap((g) => g.chords.map((r) => romanOf(parseRoman(r, song.mode), song.mode))));
+              const needed = new Set<string>(song.sections.flatMap((sec) => sec.chords.map((c) => romanOf(c, song.mode))));
+              for (const [id, ...args] of step.rules) {
+                if (id === 'usesChord') needed.add(romanOf(parseRoman(args[0] as string, song.mode), song.mode));
+                if (id === 'inOrder') for (const r of args[0] as string[]) needed.add(romanOf(parseRoman(r, song.mode), song.mode));
+              }
+              expect([...needed].filter((r) => !offered.has(r))).toEqual([]);
+            });
+          }
           it(`step ${i}: the starting point does not already pass`, () => {
             const song = songFromSpec(step.start);
             expect(step.rules.every((r) => checkRule(song, r))).toBe(false);
@@ -95,5 +108,24 @@ describe('course size', () => {
   });
   it('has unique lesson ids', () => {
     expect(new Set(ALL_LESSONS.map((l) => l.lesson.id)).size).toBe(ALL_LESSONS.length);
+  });
+});
+
+describe('capstone carry-forward', () => {
+  const steps = ALL_LESSONS.flatMap(({ lesson }) => lesson.steps).filter((s) => s.kind === 'compose' && s.carry);
+  it('chains several lessons onto one song', () => expect(steps.length).toBeGreaterThanOrEqual(4));
+  steps.slice(1).forEach((step, i) => {
+    if (step.kind !== 'compose' || !step.carry) return;
+    it(`${step.title}: starts from the previous answer, keeps its chorus, and still has work to do`, () => {
+      const prev = steps[i];
+      if (prev.kind !== 'compose') throw new Error('unreachable');
+      const before = songFromSpec(prev.solution);
+      const song = step.carry!.from ? step.carry!.from(before) : before;
+      const chorus = (x: typeof song) => x.sections.find((s) => s.name === 'Chorus')!;
+      expect(chorus(song).chords).toEqual(chorus(before).chords);
+      expect(chorus(song).melody).toEqual(chorus(before).melody);
+      expect(song.arrangement.every((id) => song.sections.some((s) => s.id === id))).toBe(true);
+      expect(step.rules.every((r) => checkRule(song, r))).toBe(false);
+    });
   });
 });

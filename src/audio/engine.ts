@@ -14,7 +14,7 @@ type Voices = {
   bass: Tone.MonoSynth;
   kick: Tone.MembraneSynth;
   snare: Tone.NoiseSynth;
-  hat: Tone.MetalSynth;
+  hat: Tone.NoiseSynth;
 };
 
 let voices: Voices | null = null;
@@ -51,15 +51,14 @@ function v(): Voices {
     envelope: { attack: 0.001, decay: 0.14, sustain: 0 },
     volume: -16,
   }).toDestination();
-  const hat = new Tone.MetalSynth({
-    envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
-    harmonicity: 5.1,
-    modulationIndex: 32,
-    resonance: 4000,
-    octaves: 1.5,
-    volume: -34,
-  }).toDestination();
-  hat.frequency.value = 300;
+  // Filtered white noise rather than MetalSynth: MetalSynth's oscillators can't be
+  // retriggered at dense eighth-note rates ("start time must be strictly greater").
+  const hatFilter = new Tone.Filter(8000, 'highpass').toDestination();
+  const hat = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.001, decay: 0.045, sustain: 0 },
+    volume: -22,
+  }).connect(hatFilter);
   voices = { melody, pad, bass, kick, snare, hat };
   return voices;
 }
@@ -75,11 +74,11 @@ function trigger(kind: EventKind, midi: number[], seconds: number, at: number): 
   const prev = lastStart.get(kind) ?? -1;
   const time = at > prev ? at : prev + 0.002;
   lastStart.set(kind, time);
-  audioStats.notes++;
   try {
     play1(vv, kind, midi, seconds, time);
+    audioStats.notes++;
   } catch (e) {
-    console.warn('audio trigger skipped', e);
+    console.warn('audio trigger skipped', kind, e);
   }
 }
 

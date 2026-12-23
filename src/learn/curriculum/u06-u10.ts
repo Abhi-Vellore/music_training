@@ -336,7 +336,7 @@ export const u08 = unit('u08', 'Famous progressions', 'The handful of chord loop
     quiz('Triad or 7th', 'seventh', 8),
     compose({
       title: 'Bluesy four',
-      brief: 'Make a four-bar blues phrase using I7, IV7 and V7 (find them under Color).',
+      brief: 'Make a four-bar blues phrase using I7, IV7 and V7 (I7 and IV7 are under Color, V7 under Sevenths).',
       layers: ['chords'],
       start: loop('I IV I V', { bass: 'walk' }),
       rules: [['usesChord', 'I7'], ['usesChord', 'IV7'], ['usesChord', 'V7']],

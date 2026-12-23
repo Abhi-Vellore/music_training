@@ -1,5 +1,6 @@
 import { NO_DRUMS, compose, concept, jam, lesson, loop, quiz, unit } from './helpers';
-import type { SongSpec } from '../../song/notation';
+import { sectionFromSpec, type SongSpec } from '../../song/notation';
+import type { Song } from '../../song/model';
 
 export const u11 = unit('u11', 'Phrases', 'Questions and answers: how melodies form sentences.', [
   lesson(
@@ -666,6 +667,17 @@ export const u16 = unit('u16', 'Arranging', 'Energy, layers, breakdowns and temp
   ),
 ]);
 
+/** The capstone unit builds one song across lessons, saved under a fixed id. */
+const CAPSTONE = { id: 'capstone-song', title: 'My song' };
+
+/** Turns the saved chorus into a verse + chorus song; the verse starts with the chorus beat so it has room to calm down. */
+function addVerse(saved: Song): Song {
+  if (saved.sections.some((s) => s.name === 'Verse')) return saved;
+  const chorus = { ...(saved.sections.find((s) => s.name === 'Chorus') ?? saved.sections[0]), name: 'Chorus' };
+  const verse = { ...sectionFromSpec({ name: 'Verse', chords: 'vi IV I V', bass: 'roots' }, saved.mode), drums: chorus.drums };
+  return { ...saved, sections: [verse, chorus], arrangement: [verse.id, chorus.id] };
+}
+
 export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete song, step by step, saved to Studio.', [
   lesson(
     'u17-l1',
@@ -690,10 +702,10 @@ export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete 
       title: 'Chorus foundation',
       brief: 'Write chorus chords that start home, flow, and use three different chords. Add a bass style and a backbeat.',
       layers: ['chords', 'bass', 'drums'],
-      start: loop('I I I I', { bass: 'off', drums: NO_DRUMS, bpm: 108 }),
+      start: loop('I I I I', { name: 'Chorus', bass: 'off', drums: NO_DRUMS, bpm: 108 }),
       rules: [['startsTonic'], ['flow'], ['distinctChords', 3], ['bassOn'], ['backbeat']],
-      solution: loop('I V vi IV', { bass: 'pulse', drums: 'rock', bpm: 108 }),
-      save: true,
+      solution: loop('I V vi IV', { name: 'Chorus', bass: 'pulse', drums: 'rock', bpm: 108 }),
+      carry: CAPSTONE,
     }),
   ),
   lesson(
@@ -705,10 +717,10 @@ export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete 
       title: 'Chorus hook',
       brief: 'Repeat bar 1 in bar 3, keep it within six notes, include a syncopated note, and end on green.',
       layers: ['melody'],
-      start: loop('I V vi IV', { drums: 'four', bass: 'pulse', bpm: 108 }),
+      start: loop('I V vi IV', { name: 'Chorus', drums: 'four', bass: 'pulse', bpm: 108 }),
       rules: [['repeatBar', 0, 2], ['range', 5], ['syncopated'], ['endsFit']],
-      solution: loop('I V vi IV', { drums: 'four', bass: 'pulse', bpm: 108, melody: '4-4-.5-4 2-1-2--- 4-4-.5-4 0-2-0---' }),
-      save: true,
+      solution: loop('I V vi IV', { name: 'Chorus', drums: 'four', bass: 'pulse', bpm: 108, melody: '4-4-.5-4 2-1-2--- 4-4-.5-4 0-2-0---' }),
+      carry: CAPSTONE,
     }),
   ),
   lesson(
@@ -723,7 +735,7 @@ export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete 
       start: VC({ drums: 'four' }, { drums: 'four', melody: '4-4-.5-4 2-1-2--- 4-4-.5-4 0-2-0---' }),
       rules: [['sectionMelody', 'Verse', 8], ['higherThan', 'Chorus', 'Verse'], ['busierThan', 'Chorus', 'Verse']],
       solution: VC({ drums: 'ballad', melody: '0-0-1-2- 1-0-z--- 0-0-1-2- 1-------' }, { drums: 'four', melody: '4-4-.5-4 2-1-2--- 4-4-.5-4 0-2-0---' }),
-      save: true,
+      carry: { ...CAPSTONE, from: addVerse },
     }),
   ),
   lesson(
@@ -745,7 +757,7 @@ export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete 
         ],
         arrangement: [0, 1, 0, 1, 2, 1],
       },
-      save: true,
+      carry: CAPSTONE,
     }),
   ),
   lesson(
@@ -782,7 +794,7 @@ export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete 
         arrangement: [0, 1, 0, 1, 2, 1],
         bpm: 108,
       },
-      save: true,
+      carry: CAPSTONE,
     }),
   ),
 ]);

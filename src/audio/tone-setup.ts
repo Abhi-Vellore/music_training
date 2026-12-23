@@ -67,6 +67,17 @@ export async function startAudio(): Promise<void> {
     return;
   }
 
+  // Safari 17+: ask for media playback so the ring/silent switch doesn't mute Web Audio.
+  // The silent <audio> loop below covers older iOS.
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session) {
+    try {
+      session.type = 'playback';
+    } catch {
+      /* unsupported value: fall back to the silent loop */
+    }
+  }
+
   await withTimeout(Tone.start(), 2000);
   Tone.getContext().lookAhead = 0.1;
 

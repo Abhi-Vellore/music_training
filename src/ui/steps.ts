@@ -7,7 +7,7 @@ import { STEPS_PER_BAR, type Song } from '../song/model';
 import { checkRule, jamScore, ruleText } from '../learn/rules';
 import type { ComposeStep, ConceptStep, JamStep, Question } from '../learn/types';
 import { chordName, degreeName, fitsChord } from '../theory/harmony';
-import { saveSong } from '../storage/songs';
+import { getSong, saveSong } from '../storage/songs';
 
 export type StepHandle = { el: HTMLElement; dispose: () => void };
 
@@ -84,7 +84,7 @@ export function quizRunner(o: QuizRunnerOptions): StepHandle {
     clear(
       el,
       h('h2', { text: o.title }),
-      h('p', { class: 'muted', text: `${o.rounds} questions. Use headphones if you can. You need ${o.pass} right to pass, and you can replay each one as often as you like.` }),
+      h('p', { class: 'muted', text: `${o.rounds} questions. Use headphones if you can.${o.pass > 0 ? ` You need ${o.pass} right to pass.` : ''} You can replay each one as often as you like.` }),
       h('button', {
         class: 'primary-button big',
         text: 'Start',
@@ -172,16 +172,29 @@ export function quizRunner(o: QuizRunnerOptions): StepHandle {
 export function composeStep(step: ComposeStep, done: () => void): StepHandle {
   let song: Song = songFromSpec(step.start);
   const checks = h('ul', { class: 'checklist' });
-  const continueBtn = h('button', { class: 'primary-button continue', text: 'Continue', disabled: true, onclick: () => done() });
-  const saved = h('span', { class: 'muted small' });
-  const saveBtn = h('button', {
-    class: 'ghost-button',
-    text: 'Save to My Songs',
+  const carry = step.carry;
+  let disposed = false;
+  let touched = false;
+  const continueBtn = h('button', {
+    class: 'primary-button continue',
+    text: 'Continue',
+    disabled: true,
     onclick: async () => {
-      await saveSong({ ...song, title: step.title });
-      saved.textContent = 'Saved. Find it in Studio.';
+      if (carry) await saveSong({ ...song, id: carry.id, title: carry.title });
+      done();
     },
   });
+  const saved = h('span', { class: 'muted small', text: carry ? `This builds "${carry.title}", saved to Studio when you continue.` : '' });
+  const saveBtn = carry
+    ? null
+    : h('button', {
+        class: 'ghost-button',
+        text: 'Save to My Songs',
+        onclick: async () => {
+          await saveSong({ ...song, title: step.title });
+          saved.textContent = 'Saved. Find it in Studio.';
+        },
+      });
 
   const refresh = () => {
     const results = step.rules.map((r) => checkRule(song, r));
@@ -196,7 +209,32 @@ export function composeStep(step: ComposeStep, done: () => void): StepHandle {
     continueBtn.textContent = all ? 'Done: continue' : 'Continue';
   };
 
-  const editor = songEditor({ song, layers: step.layers, onChange: (s) => ((song = s), refresh()) });
+  const editorHost = h('div');
+  let editor: ReturnType<typeof songEditor> | null = null;
+  const mountEditor = () => {
+    editor?.dispose();
+    editor = songEditor({
+      song,
+      layers: step.layers,
+      onChange: (s) => {
+        song = s;
+        touched = true;
+        refresh();
+      },
+    });
+    clear(editorHost, editor.el);
+    refresh();
+  };
+  mountEditor();
+  if (carry) {
+    // Pick up the song from the previous capstone lesson, unless the user has already started editing.
+    void getSong(carry.id).then((prev) => {
+      if (!prev || disposed || touched) return;
+      song = carry.from ? carry.from(prev) : prev;
+      mountEditor();
+    });
+  }
+
   const solution = songFromSpec(step.solution);
   const el = h(
     'div',
@@ -205,15 +243,15 @@ export function composeStep(step: ComposeStep, done: () => void): StepHandle {
     h('p', { text: step.brief }),
     h('p', { class: 'tool-label', text: 'Goals (they tick off as you go)' }),
     checks,
-    editor.el,
+    editorHost,
     h('div', { class: 'row wrap end' }, clipButton('Hear an example answer', () => render(solution), 'ghost-button'), saveBtn, saved),
     continueBtn,
   );
-  refresh();
   return {
     el,
     dispose: () => {
-      editor.dispose();
+      disposed = true;
+      editor?.dispose();
       stop();
     },
   };

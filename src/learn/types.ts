@@ -1,3 +1,4 @@
+import type { Song } from '../song/model';
 import type { SongSpec } from '../song/notation';
 import type { Rendered } from '../song/render';
 import type { QuizId } from './quizzes';
@@ -42,6 +43,11 @@ export type ComposeStep = {
   solution: SongSpec;
   /** Offer to keep the result in My Songs. */
   save?: boolean;
+  /**
+   * Build on a song an earlier step saved (the capstone song): start from it if it exists,
+   * reshaped by `from`, and save the finished result back under `id` on Continue.
+   */
+  carry?: { id: string; title: string; from?: (saved: Song) => Song };
 };
 
 export type JamStep = {
