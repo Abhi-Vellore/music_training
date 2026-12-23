@@ -5,7 +5,7 @@ import { makeQuestion } from '../learn/quizzes';
 import { lessonMinutes } from '../learn/estimate';
 import type { Step } from '../learn/types';
 import { loadProgress, markComplete, markStep } from '../storage/progress';
-import { composeStep, conceptStep, jamStep, quizRunner, type StepHandle } from './steps';
+import { E2E, composeStep, conceptStep, jamStep, quizRunner, type StepHandle } from './steps';
 import { stop } from '../audio/engine';
 
 const STEP_KIND: Record<Step['kind'], string> = { concept: 'Learn', quiz: 'Ear', compose: 'Write', jam: 'Play' };
@@ -79,6 +79,7 @@ export function lessonScreen(lessonId: string): Screen {
                 ? composeStep(step, next)
                 : jamStep(step, next);
         clear(body, current.el);
+        if (E2E) (window as unknown as { __e2eNext?: () => void }).__e2eNext = next;
         window.scrollTo(0, 0);
       };
 

@@ -226,7 +226,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
         grid.append(
           h('button', {
             class: cls.join(' '),
-            data: { step: String(step) },
+            data: { step: String(step), degree: String(degree) },
             attrs: { 'aria-label': `${degreeName(degree, song.key, mode())}, ${count(step)} of bar ${bar + 1}${mine ? ', note' : ''}` },
             onclick: () => {
               if (mine) {

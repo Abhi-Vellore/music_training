@@ -66,9 +66,24 @@ function v(): Voices {
 
 const midiHz = (m: number) => Tone.Frequency(m, 'midi').toFrequency();
 
-function trigger(kind: EventKind, midi: number[], seconds: number, time: number): void {
+// Tone's synths reject a start time that isn't strictly after the previous one, which
+// fast taps (or a clock that hasn't advanced) can produce. Nudge forward instead.
+const lastStart = new Map<EventKind, number>();
+
+function trigger(kind: EventKind, midi: number[], seconds: number, at: number): void {
   const vv = v();
+  const prev = lastStart.get(kind) ?? -1;
+  const time = at > prev ? at : prev + 0.002;
+  lastStart.set(kind, time);
   audioStats.notes++;
+  try {
+    play1(vv, kind, midi, seconds, time);
+  } catch (e) {
+    console.warn('audio trigger skipped', e);
+  }
+}
+
+function play1(vv: ReturnType<typeof v>, kind: EventKind, midi: number[], seconds: number, time: number): void {
   switch (kind) {
     case 'melody':
       vv.melody.triggerAttackRelease(midi.map(midiHz), seconds * 0.95, time);

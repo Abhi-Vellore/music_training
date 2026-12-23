@@ -27,7 +27,7 @@ export default defineConfig({
   webServer: remote
     ? undefined
     : {
-        command: 'BASE_PATH=/music_training/ npm run build && npx vite preview --port 4173 --strictPort',
+        command: 'export BASE_PATH=/music_training/ && npm run build && npx vite preview --port 4173 --strictPort',
         url: 'http://localhost:4173/music_training/',
         reuseExistingServer: true,
         timeout: 120_000,

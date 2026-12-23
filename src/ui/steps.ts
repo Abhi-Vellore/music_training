@@ -11,6 +11,15 @@ import { saveSong } from '../storage/songs';
 
 export type StepHandle = { el: HTMLElement; dispose: () => void };
 
+/** End-to-end tests set localStorage.e2e = '1' to expose answers and a step skipper. */
+export const E2E = (() => {
+  try {
+    return localStorage.getItem('e2e') === '1';
+  } catch {
+    return false;
+  }
+})();
+
 /** A play/stop button for a one-shot clip that resets itself when the clip ends. */
 export function clipButton(label: string, clip: () => Rendered, cls = 'listen-button'): HTMLButtonElement {
   let playing = false;
@@ -99,6 +108,7 @@ export function quizRunner(o: QuizRunnerOptions): StepHandle {
         h('button', {
           class: 'option',
           text: label,
+          attrs: E2E && i === question.answer ? { 'data-correct': '' } : undefined,
           onclick: () => {
             if (!explain.hidden) return;
             const correct = i === question.answer;
