@@ -180,11 +180,29 @@ export function composeStep(step: ComposeStep, done: () => void): StepHandle {
     text: 'Continue',
     disabled: true,
     onclick: async () => {
-      if (carry) await saveSong({ ...song, id: carry.id, title: carry.title });
+      if (carry) {
+        clearTimeout(saveTimer);
+        saveTimer = undefined;
+        await saveSong({ ...song, id: carry.id, title: carry.title });
+      }
       done();
     },
   });
-  const saved = h('span', { class: 'muted small', text: carry ? `This builds "${carry.title}", saved to Studio when you continue.` : '' });
+  const saved = h('span', { class: 'muted small', text: carry ? `This builds "${carry.title}" in Studio. It saves as you go.` : '' });
+  // Capstone steps autosave (debounced) so closing the lesson never loses work.
+  let ready = !carry;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (saveTimer === undefined || !carry) return;
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    void saveSong({ ...song, id: carry.id, title: carry.title });
+  };
+  const autosave = () => {
+    if (!carry || !ready) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 400);
+  };
   const saveBtn = carry
     ? null
     : h('button', {
@@ -220,15 +238,21 @@ export function composeStep(step: ComposeStep, done: () => void): StepHandle {
         song = s;
         touched = true;
         refresh();
+        autosave();
       },
     });
     clear(editorHost, editor.el);
     refresh();
   };
   mountEditor();
+  // Leaving the app (switching away on a phone, closing the tab) saves immediately.
+  const onHide = () => flush();
   if (carry) {
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onHide);
     // Pick up the song from the previous capstone lesson, unless the user has already started editing.
     void getSong(carry.id).then((prev) => {
+      ready = true;
       if (!prev || disposed || touched) return;
       song = carry.from ? carry.from(prev) : prev;
       mountEditor();
@@ -251,6 +275,9 @@ export function composeStep(step: ComposeStep, done: () => void): StepHandle {
     el,
     dispose: () => {
       disposed = true;
+      flush();
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onHide);
       editor?.dispose();
       stop();
     },

@@ -69,10 +69,85 @@ test('the capstone carries your chorus from lesson to lesson', async ({ page }) 
   await expect(page.locator('.roll-chord b')).toHaveText(['C', 'F', 'Am', 'G']);
   await expect(page.locator('.roll .cell.on')).toHaveCount(5);
 
-  // And it is in Studio as one song.
-  await page.getByRole('button', { name: 'Close lesson' }).click();
+  // Write a low verse and lighten its beat (it started with the chorus beat).
+  await page.locator('.ed-sections .chip', { hasText: 'Verse' }).click();
+  for (let i = 0; i < 8; i++) await tapCell(page, i * 2, i % 2);
+  await page.getByRole('tab', { name: 'Drums' }).click();
+  await page.locator('.drum-cell.lane-snare[data-step="6"]').click();
+  await finishCompose(page);
+  await page.getByRole('button', { name: /Next: Bridge and form/ }).click();
+
+  // u17-l5: add a bridge and arrange V C V C B C with the Song tab.
+  await skipStep(page);
+  await expect(page.getByRole('heading', { name: 'Full form' })).toBeVisible();
+  await expect(page.locator('.arr-item b')).toHaveText(['Verse', 'Chorus']);
+  await page.getByRole('tab', { name: 'Song' }).click();
+  const addOrder = (name: string) => page.locator('.add-order .chip', { hasText: new RegExp(`^\\+ ${name}$`) }).click();
+  await addOrder('Verse');
+  await addOrder('Chorus');
+  await page.locator('.add-section .chip', { hasText: /^\+ Bridge$/ }).click();
+  await addOrder('Chorus');
+  await expect(page.locator('.arr-item b')).toHaveText(['Verse', 'Chorus', 'Verse', 'Chorus', 'Bridge', 'Chorus']);
+  await finishCompose(page);
+  await page.getByRole('button', { name: /Next: Finish your song/ }).click();
+
+  // u17-l6: melody for the bridge; the chorus chords and hook are still mine.
+  await skipStep(page);
+  await expect(page.getByRole('heading', { name: 'Finished song' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Melody' }).click();
+  await page.locator('.ed-sections .chip', { hasText: 'Chorus' }).click();
+  await expect(page.locator('.roll-chord b')).toHaveText(['C', 'F', 'Am', 'G']);
+  await expect(page.locator('.roll .cell.on')).toHaveCount(5);
+  await tapCell(page, 28, 2); // one more chorus note: this lesson wants six per section
+  await page.locator('.ed-sections .chip', { hasText: 'Bridge' }).click();
+  for (let i = 0; i < 6; i++) await tapCell(page, i * 4, [3, 4, 5, 4, 3, 2][i]);
+  await finishCompose(page);
+  await expect(page.getByRole('heading', { name: 'Lesson complete' })).toBeVisible();
+
+  // And it is in Studio as one finished song.
+  await page.getByRole('button', { name: 'Back to lessons' }).click();
   await page.getByRole('button', { name: 'Studio' }).click();
-  await expect(page.locator('.song-row', { hasText: 'My song' })).toHaveCount(1);
+  const row = page.locator('.song-row', { hasText: 'My song' });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Verse, Chorus, Bridge');
+  expect(errors).toEqual([]);
+});
+
+test('capstone work autosaves, even if you close the lesson before finishing', async ({ page }) => {
+  const errors = watchErrors(page);
+  await freshStart(page);
+  await toCompose(page, 'Chorus: the hook', 'Chorus hook');
+  await tapCell(page, 0, 2);
+  await tapCell(page, 2, 4);
+  await expect(page.getByRole('button', { name: /Done: continue/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close lesson' }).click();
+  await page.waitForTimeout(500); // let the IndexedDB write land before the hard reload
+
+  await page.reload();
+  await openLesson(page, 'Chorus: the hook');
+  for (let i = 0; i < 2 && !(await page.getByRole('heading', { name: 'Chorus hook' }).isVisible()); i++) await skipStep(page);
+  await expect(page.locator('.roll .cell.on')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('a Song-tab lesson done by tapping: slow it down to a ballad', async ({ page }) => {
+  const errors = watchErrors(page);
+  await freshStart(page);
+  await toCompose(page, 'Tempo and feel', 'Make it a ballad');
+  await page.getByRole('tab', { name: 'Song' }).click();
+  await expect(page.locator('.bpm')).toHaveText('110 BPM');
+  for (let i = 0; i < 6; i++) await page.locator('.form-panel .chip', { hasText: '−' }).click();
+  await expect(page.locator('.bpm')).toHaveText('80 BPM');
+  await page.getByRole('tab', { name: 'Drums' }).click();
+  // Turn the rock beat into half time: snare only on 3.
+  await page.locator('.drum-cell.lane-snare[data-step="2"]').click();
+  await page.locator('.drum-cell.lane-snare[data-step="4"]').click();
+  await page.locator('.drum-cell.lane-snare[data-step="6"]').click();
+  for (const st of [2, 4, 6]) {
+    const kick = page.locator(`.drum-cell.lane-kick[data-step="${st}"]`);
+    if (await kick.evaluate((e) => e.classList.contains('on'))) await kick.click();
+  }
+  await finishCompose(page);
   expect(errors).toEqual([]);
 });
 

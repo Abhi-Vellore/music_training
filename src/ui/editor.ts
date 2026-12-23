@@ -583,7 +583,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
 
     const addSection = h(
       'div',
-      { class: 'row wrap' },
+      { class: 'row wrap add-section' },
       h('span', { class: 'tool-label', text: 'New section:' }),
       ...SECTION_NAMES.map((name) =>
         h('button', {
@@ -633,7 +633,7 @@ export function songEditor(opts: EditorOptions): EditorHandle {
 
     const addToOrder = h(
       'div',
-      { class: 'row wrap' },
+      { class: 'row wrap add-order' },
       h('span', { class: 'tool-label', text: 'Add to song order:' }),
       ...song.sections.map((s) =>
         h('button', {

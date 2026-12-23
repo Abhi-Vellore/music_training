@@ -114,6 +114,17 @@ describe('course size', () => {
 describe('capstone carry-forward', () => {
   const steps = ALL_LESSONS.flatMap(({ lesson }) => lesson.steps).filter((s) => s.kind === 'compose' && s.carry);
   it('chains several lessons onto one song', () => expect(steps.length).toBeGreaterThanOrEqual(4));
+  it('replaying a chorus lesson after the song has grown still edits the chorus', () => {
+    const last = steps[steps.length - 1];
+    if (last.kind !== 'compose') throw new Error('unreachable');
+    const finished = songFromSpec(last.solution);
+    for (const step of steps.slice(0, 2)) {
+      if (step.kind !== 'compose') continue;
+      const song = step.carry!.from ? step.carry!.from(finished) : finished;
+      expect(song.sections[0].name).toBe('Chorus');
+      expect(song.arrangement).toEqual(finished.arrangement);
+    }
+  });
   steps.slice(1).forEach((step, i) => {
     if (step.kind !== 'compose' || !step.carry) return;
     it(`${step.title}: starts from the previous answer, keeps its chorus, and still has work to do`, () => {

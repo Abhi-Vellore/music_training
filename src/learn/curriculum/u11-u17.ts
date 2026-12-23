@@ -670,6 +670,13 @@ export const u16 = unit('u16', 'Arranging', 'Energy, layers, breakdowns and temp
 /** The capstone unit builds one song across lessons, saved under a fixed id. */
 const CAPSTONE = { id: 'capstone-song', title: 'My song' };
 
+/** Puts the Chorus first, so lessons that work on the chorus (and check the first section) edit it. */
+function chorusFirst(saved: Song): Song {
+  const i = saved.sections.findIndex((s) => s.name === 'Chorus');
+  if (i <= 0) return saved;
+  return { ...saved, sections: [saved.sections[i], ...saved.sections.filter((_, k) => k !== i)] };
+}
+
 /** Turns the saved chorus into a verse + chorus song; the verse starts with the chorus beat so it has room to calm down. */
 function addVerse(saved: Song): Song {
   if (saved.sections.some((s) => s.name === 'Verse')) return saved;
@@ -705,7 +712,7 @@ export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete 
       start: loop('I I I I', { name: 'Chorus', bass: 'off', drums: NO_DRUMS, bpm: 108 }),
       rules: [['startsTonic'], ['flow'], ['distinctChords', 3], ['bassOn'], ['backbeat']],
       solution: loop('I V vi IV', { name: 'Chorus', bass: 'pulse', drums: 'rock', bpm: 108 }),
-      carry: CAPSTONE,
+      carry: { ...CAPSTONE, from: chorusFirst },
     }),
   ),
   lesson(
@@ -720,7 +727,7 @@ export const u17 = unit('u17', 'Write a song', 'Put it all together: a complete 
       start: loop('I V vi IV', { name: 'Chorus', drums: 'four', bass: 'pulse', bpm: 108 }),
       rules: [['repeatBar', 0, 2], ['range', 5], ['syncopated'], ['endsFit']],
       solution: loop('I V vi IV', { name: 'Chorus', drums: 'four', bass: 'pulse', bpm: 108, melody: '4-4-.5-4 2-1-2--- 4-4-.5-4 0-2-0---' }),
-      carry: CAPSTONE,
+      carry: { ...CAPSTONE, from: chorusFirst },
     }),
   ),
   lesson(
